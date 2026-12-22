@@ -1,0 +1,1705 @@
+{
+  "rt_housing_black": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.02,
+          0.02,
+          0.02,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.6
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_housing_black",
+    "name": "rt_housing_black",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.05,
+          0.05,
+          0.05,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens",
+    "name": "rt_lens",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_bicycle_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_bicycle_dark",
+    "name": "rt_lens_amber_bicycle_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_bicycle_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_bicycle_lit",
+    "name": "rt_lens_amber_bicycle_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_left_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_left_dark",
+    "name": "rt_lens_amber_left_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_left_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_left_lit",
+    "name": "rt_lens_amber_left_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_pedStand_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_pedStand_dark",
+    "name": "rt_lens_amber_pedStand_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_pedStand_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_pedStand_lit",
+    "name": "rt_lens_amber_pedStand_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_pedWalk_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_pedWalk_dark",
+    "name": "rt_lens_amber_pedWalk_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_pedWalk_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_pedWalk_lit",
+    "name": "rt_lens_amber_pedWalk_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_plain_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_plain_dark",
+    "name": "rt_lens_amber_plain_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_plain_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_plain_lit",
+    "name": "rt_lens_amber_plain_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_right_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_right_dark",
+    "name": "rt_lens_amber_right_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_right_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_right_lit",
+    "name": "rt_lens_amber_right_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_straightLeft_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_straightLeft_dark",
+    "name": "rt_lens_amber_straightLeft_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_straightLeft_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_straightLeft_lit",
+    "name": "rt_lens_amber_straightLeft_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_straightRight_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_straightRight_dark",
+    "name": "rt_lens_amber_straightRight_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_straightRight_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_straightRight_lit",
+    "name": "rt_lens_amber_straightRight_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_straight_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.0825,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_straight_dark",
+    "name": "rt_lens_amber_straight_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_amber_straight_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.55,
+          0.0,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "emissiveFactor": [
+          1.0,
+          0.55,
+          0.0
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_amber_straight_lit",
+    "name": "rt_lens_amber_straight_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_bicycle_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_bicycle_dark",
+    "name": "rt_lens_green_bicycle_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_bicycle_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_bicycle_lit",
+    "name": "rt_lens_green_bicycle_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_left_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_left_dark",
+    "name": "rt_lens_green_left_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_left_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_left_lit",
+    "name": "rt_lens_green_left_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_pedStand_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_pedStand_dark",
+    "name": "rt_lens_green_pedStand_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_pedStand_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_pedStand_lit",
+    "name": "rt_lens_green_pedStand_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_pedWalk_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_pedWalk_dark",
+    "name": "rt_lens_green_pedWalk_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_pedWalk_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_pedWalk_lit",
+    "name": "rt_lens_green_pedWalk_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_plain_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_plain_dark",
+    "name": "rt_lens_green_plain_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_plain_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_plain_lit",
+    "name": "rt_lens_green_plain_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_right_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_right_dark",
+    "name": "rt_lens_green_right_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_right_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_right_lit",
+    "name": "rt_lens_green_right_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_straightLeft_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_straightLeft_dark",
+    "name": "rt_lens_green_straightLeft_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_straightLeft_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_straightLeft_lit",
+    "name": "rt_lens_green_straightLeft_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_straightRight_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_straightRight_dark",
+    "name": "rt_lens_green_straightRight_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_straightRight_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_straightRight_lit",
+    "name": "rt_lens_green_straightRight_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_straight_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.015,
+          0.15,
+          0.09,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_straight_dark",
+    "name": "rt_lens_green_straight_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_green_straight_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          1.0,
+          0.6,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "emissiveFactor": [
+          0.1,
+          1.0,
+          0.6
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_green_straight_lit",
+    "name": "rt_lens_green_straight_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_bicycle_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_bicycle_dark",
+    "name": "rt_lens_red_bicycle_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_bicycle_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_bicycle.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_bicycle_lit",
+    "name": "rt_lens_red_bicycle_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_left_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_left_dark",
+    "name": "rt_lens_red_left_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_left_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_left_lit",
+    "name": "rt_lens_red_left_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_pedStand_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_pedStand_dark",
+    "name": "rt_lens_red_pedStand_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_pedStand_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_pedStand.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_pedStand_lit",
+    "name": "rt_lens_red_pedStand_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_pedWalk_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_pedWalk_dark",
+    "name": "rt_lens_red_pedWalk_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_pedWalk_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_pedWalk.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_pedWalk_lit",
+    "name": "rt_lens_red_pedWalk_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_plain_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_plain_dark",
+    "name": "rt_lens_red_plain_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_plain_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_plain.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_plain_lit",
+    "name": "rt_lens_red_plain_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_right_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_right_dark",
+    "name": "rt_lens_red_right_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_right_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_right_lit",
+    "name": "rt_lens_red_right_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_straightLeft_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_straightLeft_dark",
+    "name": "rt_lens_red_straightLeft_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_straightLeft_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_straightLeft_lit",
+    "name": "rt_lens_red_straightLeft_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_straightRight_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_straightRight_dark",
+    "name": "rt_lens_red_straightRight_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_straightRight_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_straightRight_lit",
+    "name": "rt_lens_red_straightRight_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_straight_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.15,
+          0.012,
+          0.0075,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_straight_dark",
+    "name": "rt_lens_red_straight_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_lens_red_straight_lit": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          0.08,
+          0.05,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "emissiveFactor": [
+          1.0,
+          0.08,
+          0.05
+        ],
+        "emissiveIntensityNits": 10000,
+        "emissiveMap": "/art/shapes/revoTraffic/rt_sym_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.25
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_lens_red_straight_lit",
+    "name": "rt_lens_red_straight_lit",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_plate": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_plate.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_plate",
+    "name": "rt_plate",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_pole_dark": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.09,
+          0.105,
+          0.105,
+          1
+        ],
+        "metallicFactor": 0.2,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_pole_dark",
+    "name": "rt_pole_dark",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_pole_grey": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.56,
+          0.58,
+          0.6,
+          1
+        ],
+        "metallicFactor": 0.8,
+        "roughnessFactor": 0.45
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_pole_grey",
+    "name": "rt_pole_grey",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_left": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_left",
+    "name": "rt_sign_left",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_priority": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_priority.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_priority",
+    "name": "rt_sign_priority",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_right": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_right",
+    "name": "rt_sign_right",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_straight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_straight",
+    "name": "rt_sign_straight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_straightLeft": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_straightLeft",
+    "name": "rt_sign_straightLeft",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_straightRight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_straightRight",
+    "name": "rt_sign_straightRight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_yield": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_yield.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_yield",
+    "name": "rt_sign_yield",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  }
+}

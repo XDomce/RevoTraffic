@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+  <asset>
+    <contributor><authoring_tool>RevoTraffic gen_lights.py</authoring_tool></contributor>
+    <created>2026-12-20T00:00:00</created>
+    <modified>2026-12-20T00:00:00</modified>
+    <unit name="meter" meter="1"/>
+    <up_axis>Z_UP</up_axis>
+  </asset>
+  <library_effects>
+    <effect id="rt_plate-effect">
+      <profile_COMMON><technique sid="common"><lambert>
+        <diffuse><color sid="diffuse">0.8 0.8 0.8 1</color></diffuse>
+      </lambert></technique></profile_COMMON>
+    </effect>
+    <effect id="rt_pole_grey-effect">
+      <profile_COMMON><technique sid="common"><lambert>
+        <diffuse><color sid="diffuse">0.8 0.8 0.8 1</color></diffuse>
+      </lambert></technique></profile_COMMON>
+    </effect>
+  </library_effects>
+  <library_materials>
+    <material id="rt_plate" name="rt_plate"><instance_effect url="#rt_plate-effect"/></material>
+    <material id="rt_pole_grey" name="rt_pole_grey"><instance_effect url="#rt_pole_grey-effect"/></material>
+  </library_materials>
+  <library_geometries>
+    <geometry id="plate_face-mesh" name="plate_face"><mesh>
+      <source id="plate_face-mesh-positions">
+        <float_array id="plate_face-mesh-positions-array" count="12">-0.225 0.01 -0.3 0.225 0.01 -0.3 0.225 0.01 0 -0.225 0.01 0</float_array>
+        <technique_common><accessor source="#plate_face-mesh-positions-array" count="4" stride="3">
+          <param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <source id="plate_face-mesh-normals">
+        <float_array id="plate_face-mesh-normals-array" count="12">0 1 0 0 1 0 0 1 0 0 1 0</float_array>
+        <technique_common><accessor source="#plate_face-mesh-normals-array" count="4" stride="3">
+          <param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <source id="plate_face-mesh-map">
+        <float_array id="plate_face-mesh-map-array" count="8">1 0 0 0 0 1 1 1</float_array>
+        <technique_common><accessor source="#plate_face-mesh-map-array" count="4" stride="2">
+          <param name="S" type="float"/><param name="T" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <vertices id="plate_face-mesh-vertices"><input semantic="POSITION" source="#plate_face-mesh-positions"/></vertices>
+      <triangles material="rt_plate" count="2">
+        <input semantic="VERTEX" source="#plate_face-mesh-vertices" offset="0"/>
+        <input semantic="NORMAL" source="#plate_face-mesh-normals" offset="1"/>
+        <input semantic="TEXCOORD" source="#plate_face-mesh-map" offset="2" set="0"/>
+        <p>0 0 0 2 2 2 1 1 1 0 0 0 3 3 3 2 2 2</p>
+      </triangles>
+    </mesh></geometry>
+    <geometry id="plate_back-mesh" name="plate_back"><mesh>
+      <source id="plate_back-mesh-positions">
+        <float_array id="plate_back-mesh-positions-array" count="60">0.225 0 -0.3 0.225 0.01 -0.3 0.225 0.01 0 0.225 0 0 -0.225 0.01 -0.3 -0.225 0 -0.3 -0.225 0 0 -0.225 0.01 0 -0.225 0 -0.3 0.225 0 -0.3 0.225 0 0 -0.225 0 0 -0.225 0 0 0.225 0 0 0.225 0.01 0 -0.225 0.01 0 -0.225 0.01 -0.3 0.225 0.01 -0.3 0.225 0 -0.3 -0.225 0 -0.3</float_array>
+        <technique_common><accessor source="#plate_back-mesh-positions-array" count="20" stride="3">
+          <param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <source id="plate_back-mesh-normals">
+        <float_array id="plate_back-mesh-normals-array" count="60">1 0 0 1 0 0 1 0 0 1 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 0 0 1 0 0 1 0 0 1 0 0 1 0 0 -1 0 0 -1 0 0 -1 0 0 -1</float_array>
+        <technique_common><accessor source="#plate_back-mesh-normals-array" count="20" stride="3">
+          <param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <source id="plate_back-mesh-map">
+        <float_array id="plate_back-mesh-map-array" count="40">0 0 1 0 1 1 0 1 0 0 1 0 1 1 0 1 0 0 1 0 1 1 0 1 0 0 1 0 1 1 0 1 0 0 1 0 1 1 0 1</float_array>
+        <technique_common><accessor source="#plate_back-mesh-map-array" count="20" stride="2">
+          <param name="S" type="float"/><param name="T" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <vertices id="plate_back-mesh-vertices"><input semantic="POSITION" source="#plate_back-mesh-positions"/></vertices>
+      <triangles material="rt_pole_grey" count="10">
+        <input semantic="VERTEX" source="#plate_back-mesh-vertices" offset="0"/>
+        <input semantic="NORMAL" source="#plate_back-mesh-normals" offset="1"/>
+        <input semantic="TEXCOORD" source="#plate_back-mesh-map" offset="2" set="0"/>
+        <p>0 0 0 1 1 1 2 2 2 0 0 0 2 2 2 3 3 3 4 4 4 5 5 5 6 6 6 4 4 4 6 6 6 7 7 7 8 8 8 9 9 9 10 10 10 8 8 8 10 10 10 11 11 11 12 12 12 13 13 13 14 14 14 12 12 12 14 14 14 15 15 15 16 16 16 17 17 17 18 18 18 16 16 16 18 18 18 19 19 19</p>
+      </triangles>
+    </mesh></geometry>
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="Scene" name="Scene">
+      <node id="plate_face" name="plate_face" type="NODE">
+        <instance_geometry url="#plate_face-mesh">
+          <bind_material><technique_common>
+            <instance_material symbol="rt_plate" target="#rt_plate"><bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material>
+          </technique_common></bind_material>
+        </instance_geometry>
+      </node>
+      <node id="plate_back" name="plate_back" type="NODE">
+        <instance_geometry url="#plate_back-mesh">
+          <bind_material><technique_common>
+            <instance_material symbol="rt_pole_grey" target="#rt_pole_grey"><bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material>
+          </technique_common></bind_material>
+        </instance_geometry>
+      </node>
+    </visual_scene>
+  </library_visual_scenes>
+  <scene><instance_visual_scene url="#Scene"/></scene>
+</COLLADA>

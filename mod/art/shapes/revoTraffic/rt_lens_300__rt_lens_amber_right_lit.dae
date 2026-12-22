@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+  <asset>
+    <contributor><authoring_tool>RevoTraffic gen_lights.py</authoring_tool></contributor>
+    <created>2026-12-20T00:00:00</created>
+    <modified>2026-12-20T00:00:00</modified>
+    <unit name="meter" meter="1"/>
+    <up_axis>Z_UP</up_axis>
+  </asset>
+  <library_effects>
+    <effect id="rt_lens_amber_right_lit-effect">
+      <profile_COMMON><technique sid="common"><lambert>
+        <diffuse><color sid="diffuse">0.8 0.8 0.8 1</color></diffuse>
+      </lambert></technique></profile_COMMON>
+    </effect>
+  </library_effects>
+  <library_materials>
+    <material id="rt_lens_amber_right_lit" name="rt_lens_amber_right_lit"><instance_effect url="#rt_lens_amber_right_lit-effect"/></material>
+  </library_materials>
+  <library_geometries>
+    <geometry id="lens-mesh" name="lens"><mesh>
+      <source id="lens-mesh-positions">
+        <float_array id="lens-mesh-positions-array" count="99">0 0 0 0.15 0 0 0.147118 0 0.029264 0.138582 0 0.057403 0.12472 0 0.083336 0.106066 0 0.106066 0.083336 0 0.12472 0.057403 0 0.138582 0.029264 0 0.147118 0 0 0.15 -0.029264 0 0.147118 -0.057403 0 0.138582 -0.083336 0 0.12472 -0.106066 0 0.106066 -0.12472 0 0.083336 -0.138582 0 0.057403 -0.147118 0 0.029264 -0.15 0 0 -0.147118 0 -0.029264 -0.138582 0 -0.057403 -0.12472 0 -0.083336 -0.106066 0 -0.106066 -0.083336 0 -0.12472 -0.057403 0 -0.138582 -0.029264 0 -0.147118 0 0 -0.15 0.029264 0 -0.147118 0.057403 0 -0.138582 0.083336 0 -0.12472 0.106066 0 -0.106066 0.12472 0 -0.083336 0.138582 0 -0.057403 0.147118 0 -0.029264</float_array>
+        <technique_common><accessor source="#lens-mesh-positions-array" count="33" stride="3">
+          <param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <source id="lens-mesh-normals">
+        <float_array id="lens-mesh-normals-array" count="99">0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0</float_array>
+        <technique_common><accessor source="#lens-mesh-normals-array" count="33" stride="3">
+          <param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <source id="lens-mesh-map">
+        <float_array id="lens-mesh-map-array" count="66">0.5 0.5 0 0.5 0.009607 0.597545 0.03806 0.691342 0.084265 0.777785 0.146447 0.853553 0.222215 0.915735 0.308658 0.96194 0.402455 0.990393 0.5 1 0.597545 0.990393 0.691342 0.96194 0.777785 0.915735 0.853553 0.853553 0.915735 0.777785 0.96194 0.691342 0.990393 0.597545 1 0.5 0.990393 0.402455 0.96194 0.308658 0.915735 0.222215 0.853553 0.146447 0.777785 0.084265 0.691342 0.03806 0.597545 0.009607 0.5 0 0.402455 0.009607 0.308658 0.03806 0.222215 0.084265 0.146447 0.146447 0.084265 0.222215 0.03806 0.308658 0.009607 0.402455</float_array>
+        <technique_common><accessor source="#lens-mesh-map-array" count="33" stride="2">
+          <param name="S" type="float"/><param name="T" type="float"/>
+        </accessor></technique_common>
+      </source>
+      <vertices id="lens-mesh-vertices"><input semantic="POSITION" source="#lens-mesh-positions"/></vertices>
+      <triangles material="rt_lens_amber_right_lit" count="32">
+        <input semantic="VERTEX" source="#lens-mesh-vertices" offset="0"/>
+        <input semantic="NORMAL" source="#lens-mesh-normals" offset="1"/>
+        <input semantic="TEXCOORD" source="#lens-mesh-map" offset="2" set="0"/>
+        <p>0 0 0 2 2 2 1 1 1 0 0 0 3 3 3 2 2 2 0 0 0 4 4 4 3 3 3 0 0 0 5 5 5 4 4 4 0 0 0 6 6 6 5 5 5 0 0 0 7 7 7 6 6 6 0 0 0 8 8 8 7 7 7 0 0 0 9 9 9 8 8 8 0 0 0 10 10 10 9 9 9 0 0 0 11 11 11 10 10 10 0 0 0 12 12 12 11 11 11 0 0 0 13 13 13 12 12 12 0 0 0 14 14 14 13 13 13 0 0 0 15 15 15 14 14 14 0 0 0 16 16 16 15 15 15 0 0 0 17 17 17 16 16 16 0 0 0 18 18 18 17 17 17 0 0 0 19 19 19 18 18 18 0 0 0 20 20 20 19 19 19 0 0 0 21 21 21 20 20 20 0 0 0 22 22 22 21 21 21 0 0 0 23 23 23 22 22 22 0 0 0 24 24 24 23 23 23 0 0 0 25 25 25 24 24 24 0 0 0 26 26 26 25 25 25 0 0 0 27 27 27 26 26 26 0 0 0 28 28 28 27 27 27 0 0 0 29 29 29 28 28 28 0 0 0 30 30 30 29 29 29 0 0 0 31 31 31 30 30 30 0 0 0 32 32 32 31 31 31 0 0 0 1 1 1 32 32 32</p>
+      </triangles>
+    </mesh></geometry>
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="Scene" name="Scene">
+      <node id="lens" name="lens" type="NODE">
+        <instance_geometry url="#lens-mesh">
+          <bind_material><technique_common>
+            <instance_material symbol="rt_lens_amber_right_lit" target="#rt_lens_amber_right_lit"><bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material>
+          </technique_common></bind_material>
+        </instance_geometry>
+      </node>
+    </visual_scene>
+  </library_visual_scenes>
+  <scene><instance_visual_scene url="#Scene"/></scene>
+</COLLADA>

@@ -69,6 +69,6 @@ Reply with your map, what happened, a screenshot or video, and any console lines
 
 ## Support
 
-The tool is free. If you like it and want to help, you can donate here: DONATION LINK
+The tool is free. If you like it and want to help, you can donate here: https://ko-fi.com/xdomce
 
 Donating is optional and unlocks nothing extra.

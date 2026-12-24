@@ -1,7 +1,7 @@
 -- Traffic rules: stop / yield / merge / lane change / gap acceptance. Pure: no BeamNG globals.
 --
 -- rules.decide(ctx) -> { targetSpeedKmh, holdAtS, doLaneChange, phase, waitingFor, replan }
---   ctx = { net, conflicts (conflicts.build index), car, others, dt, now, profile, ruleOf?, lightInfo? }
+--   ctx = { net, conflicts (conflicts.build index), car, others, dt, now, profile, ruleOf?, lightInfo?, geo? }
 --   ruleOf(c) -> the connector's rule now (default c.rule): besides yield / stop / rightOfWay the
 --     light rules 'red' (hold at the line, never released by gaps), 'amber' (hold if the car can
 --     stop at <= BRAKE, else go; decided once and latched until the light shows something else
@@ -13,7 +13,7 @@
 --   car = { id, laneId, s, speed (m/s), plan (route.planLane result), state (newCarState),
 --           connId (set while the car drives on a connector) }
 --   others[i] = { id, pos, vel, laneId?, s?, connId?, phase?, waitT?, arrivedAt?, waitingFor?, isPlayer?,
---                 planConnId? }
+--                 planConnId?, nextConnId? (on a connector: the one after it), targetLane?, stillT? (s it stands), behind? (id of the vehicle in its way) }
 --     (s is along laneId, or along the connector geometry when connId is set; planConnId is
 --      the connector the vehicle plans to take next: when given, a lane car is only checked
 --      against that connector; without it every connector from its lane is assumed)
@@ -27,6 +27,7 @@
 local vec = require('revoTraffic/vec')
 local spline = require('revoTraffic/spline')
 local network = require('revoTraffic/network')
+local connectors = require('revoTraffic/connectors')
 local route = require('revoTraffic/route')
 local M = {}
 
@@ -42,6 +43,9 @@ local WAIT_TIE = 0.5         -- s: waitT closer than this is a tie (frame skew)
 local COS_HEADING = math.cos(math.rad(45))
 local PASS_DIST = 50.0
 local PASS_DELTA_KMH = 6.0
+local PASS_S, PASS_CLOSING_S = 1.6, 6 -- fast roads: s of own speed, s of closing in at the speed it would like: it pulls out before it has to brake
+local FAST_KMH = 70          -- limit from which cars keep to the slow side unless they pass somebody
+local KEEP_S, KEEP_ROOM, KEEP_CLOSING_S = 4, 40, 14 -- s after a change; m more than where it would pass; s until it reaches the next car there
 local SWAP_ROOM = 15.0       -- m + SWAP_S s before the no-change zone needed for a change by choice ...
 local SWAP_S = 1.5
 local AWAY_ROOM = 40.0       -- m + AWAY_S s ... into a lane without our exit: there has to be time to come back
@@ -54,6 +58,8 @@ local LC_MIN_GAP = 8.0       -- m centre to centre
 local RACE_ROOM, RACE_ROOM_S = 12, 0.6 -- m, s: a racing car keeps this clear of the player when it changes lanes
 local LC_HEADWAY = 0.35      -- s of the rear car's speed
 local LC_CLOSING_S = 2.0     -- s of the speed difference when the rear car is faster
+local PLAYER_S = 6.0          -- s the player needs at least to reach a car that moves into its way
+local PLAYER_HEADWAY = 1.0    -- s of its speed that stay free in front of it, whoever drives
 local ACCEL = 2.0            -- m/s^2 assumed for vehicles pulling away (Ruling M)
 local CLEAR_S = 1.5          -- s after our own arrival at a conflict point
 local PASSED_S = 2.0         -- s: a vehicle due at the point this long before us is through by then ...
@@ -65,6 +71,7 @@ local DEFAULTS = { gapS = 2.5, stopHoldS = 1.0, laneChangeGapS = 3.0, clearS = C
   passDeltaKmh = PASS_DELTA_KMH }
 local UNDER_ROOM = 25.0      -- m free beyond the slow car before it is passed on the slow side
 local LATE_LANE = 45.0       -- m before the line: a car ignoring lane discipline cuts across from here
+local THROUGH_V = 4.0        -- m/s
 local AMBER_S = 3.0          -- s: amber time when lightInfo does not say
 local LINE_RULES = { yield = true, equal = true, stop = true, red = true, amber = true, flashGreen = true }
 
@@ -139,14 +146,64 @@ local function vmaxOf(net, o, sp)
   return math.max(sp, DEFAULT_VMAX * (o.speedF or 1))
 end
 
+-- ctx.geo(connId) -> its geometry, kept by the caller; without it it is made anew
+local function geoOf(ctx, id) return ctx.geo and ctx.geo(id) or connectors.geometry(ctx.net, id) end
+
+-- does o, on lane laneId at s, leave it by its planned connector before targetS?
+local function leavesBefore(net, laneId, s, planId, targetS)
+  local c = planId and net.connectors[planId]
+  if not c or c.fromLane ~= laneId then return false end
+  local poly = network.lane(net, laneId).poly
+  local d = ahead(poly, s, c.fromS or poly.length)
+  return d >= 0 and d < ahead(poly, s, targetS) - 0.5
+end
+
+-- a vehicle on a lane or connector that is not itself part of entry e: it gets there only along the roads, over one
+-- connector. nil = it does not, or it still has to give way before that
+local function ttaVia(ctx, e, o, sp, vm)
+  local net, ruleOf = ctx.net, ctx.ruleOf or defaultRuleOf
+  local target, targetS, extra = e.otherId, e.otherS, 0
+  if e.otherKind == 'conn' then
+    local oc = net.connectors[e.otherId]
+    target, targetS, extra = oc.fromLane, oc.fromS or network.lane(net, oc.fromLane).poly.length, e.otherS
+  end
+  local tl = network.lane(net, target)
+  if not tl then return nil end
+  local best
+  local function via(id)
+    local c = net.connectors[id]
+    if not c or c.toLane ~= target then return end
+    local before = geoOf(ctx, id).length
+    if o.connId then before = math.max(0, before - o.s)
+    else
+      local fl = network.lane(net, c.fromLane)
+      local line = ahead(fl.poly, o.s, c.fromS or fl.poly.length)
+      if line < -AT_LINE then return end
+      line = math.max(0, line)
+      -- it has to give way at its own line, and still can
+      if ruleOf(c) ~= 'rightOfWay' and o.phase ~= 'go' and (sp < STOP_SPEED or brakeDist(sp) <= line) then return end
+      before = before + line
+    end
+    local after = ahead(tl.poly, wrap(tl.poly, c.toS), targetS)
+    if after < 0 or o.connId and leavesBefore(net, target, wrap(tl.poly, c.toS), o.nextConnId, targetS) then return end
+    local t = timeTo(o, before + after + extra, sp, vm)
+    if not best or t < best then best = t end
+  end
+  if o.connId then via(o.connId)
+  elseif o.planConnId then via(o.planConnId)
+  elseif o.phase == nil then for _, id in ipairs(connectors.outgoing(net, o.laneId)) do via(id) end end
+  return best
+end
+
 -- time-to-arrival of o at conflict entry e, or nil if o is not heading there
-local function tta(net, e, o, carId)
+local function tta(ctx, e, o, carId)
+  local net = ctx.net
   local sp = speedOf(o)
   local vm = vmaxOf(net, o, sp)
   if e.otherKind == 'lane' and o.laneId == e.otherId and not o.connId and o.s then
     local lane = network.lane(net, e.otherId)
     local d = ahead(lane.poly, o.s, e.otherS)
-    if d < 0 then return nil end
+    if d < 0 or leavesBefore(net, o.laneId, o.s, o.planConnId, e.otherS) then return nil end
     return timeTo(o, d, sp, vm)
   end
   if e.otherKind == 'conn' and o.connId == e.otherId and o.s then
@@ -185,12 +242,62 @@ local function tta(net, e, o, carId)
   -- a lane car known to plan a different connector reaches this point only through that
   -- connector's own entry
   if oc and o.planConnId ~= nil and o.planConnId ~= e.otherId and not o.connId and o.laneId then return nil end
+  if (o.laneId or o.connId) and o.s then
+    -- in the lane next to it, and about to move over (nobody knows what a person will do)
+    local tl = e.otherKind == 'lane' and network.lane(net, e.otherId)
+    local ol = tl and o.laneId and network.lane(net, o.laneId)
+    if not (ol and ol.roadId == tl.roadId and ol.dir == tl.dir and (o.phase == nil or o.targetLane == e.otherId)) then
+      return ttaVia(ctx, e, o, sp, vm)
+    end
+  end
   local to = vec.sub(e.point, o.pos)
   local dist = vec.len(to)
   if sp < STOP_SPEED or dist < 1e-6 then return nil end
   local toward = vec.dot(o.vel, to) / dist
   if toward < sp * COS_HEADING then return nil end
   return timeTo(o, dist, toward, vm)
+end
+
+-- the speed (m/s) the sharpest bend of a connector allows
+local TURN_LAT = 4.0 -- m/s^2: as directorCore.LAT_ACC
+local function turnSpeed(g)
+  if g.turnV then return g.turnV end
+  local v = math.huge
+  for s = 4, g.length - 4, 2 do
+    local a, b = spline.tangentAt(g, s - 3), spline.tangentAt(g, s + 3)
+    local turn = math.acos(math.max(-1, math.min(1, vec.dot(vec.norm(a), vec.norm(b)))))
+    if turn > 1e-3 then v = math.min(v, math.sqrt(TURN_LAT * 6 / turn)) end
+  end
+  g.turnV = v
+  return v
+end
+
+-- when we are at a point myS along our connector, line m away: a car going fast slows down for the bend first
+local function myTime(ctx, connId, line, myS)
+  local v = ctx.car.speed
+  local t = timeTo({}, line + myS, v)
+  local vt = turnSpeed(geoOf(ctx, connId))
+  if v <= vt then return t end
+  local b = (v * v - vt * vt) / (2 * COMFORT_DECEL)
+  local t1 = line > b and (line - b) / v + (v - vt) / COMFORT_DECEL or line / ((v + vt) / 2)
+  return math.max(t, t1 + myS / vt)
+end
+
+-- do two connectors pass so close that two cars on them would touch, though they do not cross?
+local SIDE_BY_SIDE, AT_ANGLE = 2.6, 3.6 -- m: side by side; at an angle a car's nose needs more
+local function closeBy(ctx, a, b)
+  local ga, gb = geoOf(ctx, a), geoOf(ctx, b)
+  ga.near = ga.near or setmetatable({}, { __mode = 'k' })
+  local r = ga.near[gb]
+  if r == nil then
+    r = false
+    for s = 0, ga.length, 1 do
+      local at, d = spline.closestS(gb, spline.pointAt(ga, s))
+      if d < SIDE_BY_SIDE or d < AT_ANGLE and vec.dot(vec.norm(spline.tangentAt(ga, s)), vec.norm(spline.tangentAt(gb, at))) < 0.85 then r = true; break end
+    end
+    ga.near[gb] = r
+  end
+  return r
 end
 
 -- distance o still has to travel to the merge point of sameTarget entry e (nil = unknown)
@@ -210,6 +317,57 @@ end
 -- a stationary vehicle on a lane (waiting upstream of its own line) does not.
 local function occupies(o)
   return o.connId ~= nil or o.laneId == nil or speedOf(o) >= STOP_SPEED
+end
+
+-- Is o in the way at the point of entry e? Somebody who only stands beside it is not, nor is a car whose way
+-- does not touch it: one that crosses ours elsewhere has an entry of its own.
+local BODY = 3.0       -- m from the point: a standing vehicle this near covers it
+local STANDS_S = 4.0   -- s without moving: it is parked, or waits for something else
+local QUEUE = 11.0     -- m
+local PAST = 5.5       -- m behind the point, and moving on: we follow it
+local function inZone(ctx, connId, e, o)
+  local net = ctx.net
+  if not occupies(o) and not (e.kind == 'join' and o.laneId == e.otherId) then return false end
+  local d = vec.dist(o.pos, e.point)
+  local sp = speedOf(o)
+  -- a queue right behind the point: no room for us yet
+  if e.kind == 'join' and o.laneId == e.otherId and not o.connId and o.s and sp < 3 and d < QUEUE then
+    local past = ahead(network.lane(net, e.otherId).poly, e.otherS, o.s)
+    if past >= 0 and past < QUEUE then return true end
+  end
+  if d > ZONE_R or not occupies(o) then return false end
+  if o.stillT and o.stillT >= STANDS_S then return d <= BODY end
+  if o.phase == nil or sp < STOP_SPEED and not o.laneId then
+    if not o.connId or o.phase == nil then return true end
+  end
+  if o.connId then
+    if o.connId == e.otherId then return not (o.s and sp >= 3 and o.s > e.otherS + PAST) end
+    local c = net.connectors[o.connId]
+    local mine = net.connectors[e.otherId]
+    return c ~= nil and (e.otherKind == 'lane' and c.toLane == e.otherId or e.otherKind == 'conn' and mine ~= nil and c.toLane == mine.toLane)
+      and not (e.otherKind == 'lane' and leavesBefore(net, c.toLane, c.toS, o.nextConnId, e.otherS)) or d <= BODY or c ~= nil and closeBy(ctx, connId, o.connId)
+  end
+  -- setting off on a turn that passes close to ours: the one with right of way first, else the lower id
+  local pc = o.phase == 'go' and o.planConnId and sp >= STOP_SPEED and net.connectors[o.planConnId]
+  if pc and pc.fromLane == o.laneId and pc.fromLane ~= ctx.car.laneId and closeBy(ctx, connId, o.planConnId) then
+    local ruleOf = ctx.ruleOf or defaultRuleOf
+    local his, mine = ruleOf(pc) == 'rightOfWay', ruleOf(net.connectors[connId]) == 'rightOfWay'
+    if his and not mine or his == mine and idLess(o.id, ctx.car.id) then return true end
+  end
+  local laneId = e.otherId
+  if e.otherKind == 'conn' then
+    local oc = net.connectors[e.otherId]
+    if o.laneId == oc.fromLane then return true end -- at its line, creeping
+    laneId = oc.toLane
+  end
+  if o.laneId ~= laneId then return d <= BODY or o.targetLane == laneId end
+  if e.otherKind == 'lane' and o.s then
+    if leavesBefore(net, laneId, o.s, o.planConnId, e.otherS) then return d <= BODY end
+    local poly = network.lane(net, laneId).poly
+    local past = ahead(poly, e.otherS, o.s)
+    if sp >= 3 and past > PAST and past < ZONE_R + 2 then return false end
+  end
+  return true
 end
 
 -- does the other connector of conn/conn entry e yield to connId? (zipper only applies
@@ -284,6 +442,16 @@ local function heldByRed(ctx, e, o)
 end
 
 -- first vehicle that blocks the car from taking connId, or nil
+-- s the player must be away from a conflict point, whoever drives: nobody pulls out close in front of a person, and
+-- a car that joins the player's lane is still slow there while the player comes up from behind
+local function playerGap(car, e, o, d, myT)
+  local gap = math.max(DEFAULTS.gapS, myT + DEFAULTS.clearS)
+  if e.kind ~= 'join' and e.kind ~= 'sameTarget' then return gap end
+  local v = speedOf(o)
+  local slower = math.max(0, v - math.sqrt(car.speed ^ 2 + 2 * ACCEL * d))
+  return gap + slower * slower / (4 * ACCEL) / math.max(v, 1) -- the player eases off a little, half of the difference is ours
+end
+
 local function findBlocker(ctx, connId, myDistToLine, ignore)
   local net, car, st = ctx.net, ctx.car, ctx.car.state
   local gapS = prof(ctx, 'gapS')
@@ -319,9 +487,9 @@ local function findBlocker(ctx, connId, myDistToLine, ignore)
               -- distances alone would flip once it creeps slower than we approach
               local started = o.phase == 'go' and speedOf(o) >= STOP_SPEED and theirs <= e.otherS + AT_LINE
               if started or theirs < mineD or (theirs == mineD and idLess(o.id, car.id)) then return o end
-            elseif occupies(o) and vec.dist(o.pos, e.point) <= ZONE_R
+            elseif inZone(ctx, connId, e, o)
                 and (speedOf(o) < STOP_SPEED or car.speed < MOVING_APPROACH
-                  or timeTo({}, myDistToLine + e.myS, car.speed) < OCCUPY_T) then
+                  or myTime(ctx, connId, myDistToLine, e.myS) < OCCUPY_T) then
               -- in the zone: a stopped one always holds us; a moving one is gone before we arrive
               return o
             elseif not zipper and not heldByRed(ctx, e, o) then
@@ -331,10 +499,15 @@ local function findBlocker(ctx, connId, myDistToLine, ignore)
               else
                 -- gap: the other must arrive later than gapS AND later than our own arrival
                 -- at the point plus CLEAR_S (far conflict points need more than gapS)
-                local myT = timeTo({}, myDistToLine + e.myS, car.speed)
-                local t = tta(net, e, o, car.id)
-                local passed = car.speed >= MOVING_APPROACH and t and t < myT - PASSED_S
+                local myT, soonest = myTime(ctx, connId, myDistToLine, e.myS), timeTo({}, myDistToLine + e.myS, car.speed)
+                local t = tta(ctx, e, o, car.id)
+                local passed = car.speed >= MOVING_APPROACH and t and t < soonest - PASSED_S
+                -- standing at the line: one that is through well before we get there, even if it does not speed up
+                if t and not passed and not o.isPlayer and speedOf(o) >= THROUGH_V and e.kind == 'join' and o.laneId == e.otherId then
+                  passed = ahead(network.lane(net, o.laneId).poly, o.s, e.otherS) / speedOf(o) < 0.8 * soonest - CLEAR_S
+                end
                 if t and t <= math.max(gapS, myT + prof(ctx, 'clearS')) and not passed then return o end
+                if t and o.isPlayer and not passed and t <= playerGap(car, e, o, myDistToLine + e.myS, myT) then return o end
               end
             end
           end
@@ -347,8 +520,8 @@ local function findBlocker(ctx, connId, myDistToLine, ignore)
           local d = ahead(network.lane(net, o.laneId).poly, o.s, e.otherS)
           local sp = speedOf(o)
           if sp >= STOP_SPEED and (vec.dist(o.pos, e.point) <= ZONE_R or d >= 0 and (o.phase == nil or brakeDist(sp) > d - ZONE_R - 1)) then
-            local t = tta(net, e, o, car.id)
-            local myT = timeTo({}, myDistToLine + e.myS, car.speed)
+            local t = tta(ctx, e, o, car.id)
+            local myT = myTime(ctx, connId, myDistToLine, e.myS)
             if vec.dist(o.pos, e.point) <= ZONE_R or t and t <= math.max(gapS, myT + prof(ctx, 'clearS')) then return o end
           end
         end
@@ -369,8 +542,10 @@ local function blockerWithGuard(ctx, connId, distToLine, extraIgnore)
   local car, st = ctx.car, ctx.car.state
   local ignore = {}
   for id in pairs(extraIgnore or {}) do ignore[id] = true end
-  -- somebody who stands and lets others go first
-  for _, o in ipairs(ctx.others or {}) do if o.waives and speedOf(o) < STOP_SPEED then ignore[o.id] = true end end
+  -- somebody who stands and lets others go first, or stands because we are in its way
+  for _, o in ipairs(ctx.others or {}) do
+    if speedOf(o) < STOP_SPEED and (o.waives or o.behind ~= nil and o.behind == car.id) then ignore[o.id] = true end
+  end
   if st.grantedOver ~= nil then
     -- the grant only covers the other car while it stays on its lane and either stays put
     -- or still declares it is waiting for us (N1)
@@ -432,7 +607,8 @@ end
 -- ---------- lane change ----------
 -- is there room for the car on lane nid? Next to cars of our own speed a short gap will do; the faster the
 -- rear one of the two closes in, the longer it must be. laneChangeGapS (3 = normal) scales it.
-local function laneGapOk(ctx, lane, nid)
+-- onlyPlayer: a driver that looks out for nobody else
+local function laneGapOk(ctx, lane, nid, onlyPlayer)
   local net, car = ctx.net, ctx.car
   local nl = network.lane(net, nid)
   if not nl then return false end
@@ -440,12 +616,12 @@ local function laneGapOk(ctx, lane, nid)
   local ns = spline.closestS(np, spline.pointAt(lane.poly, car.s))
   local f = prof(ctx, 'laneChangeGapS') / 3.0
   for _, o in ipairs(ctx.others or {}) do
-    if o.id ~= car.id then
+    if o.id ~= car.id and (o.isPlayer or not onlyPlayer) then
       local os
       if o.laneId == nid and not o.connId and o.s then os = o.s
-      elseif o.laneId == nid or not o.laneId or o.connId or (car.top and o.isPlayer) then
+      elseif o.laneId == nid or not o.laneId or o.connId or o.isPlayer then -- the player may be between two lanes
         local s, d = spline.closestS(np, o.pos)
-        if d <= nl.width then os = s end
+        if d <= nl.width * (o.laneId and o.laneId ~= nid and not o.connId and 0.75 or 1) then os = s end
       end
       if os then
         local d = spline.aheadDist(np, ns, os)
@@ -457,6 +633,8 @@ local function laneGapOk(ctx, lane, nid)
         if car.top and o.isPlayer and math.abs(d) < RACE_ROOM + RACE_ROOM_S * math.max(car.speed, vo) then return false end
         local need = LC_MIN_GAP + math.max(f * (LC_HEADWAY * math.max(0, rear) + LC_CLOSING_S * closing),
           closing * closing / (2 * BRAKE))
+        -- a person cannot see it coming: no driver, however pushy, pulls out close in front of the player
+        if o.isPlayer and d < 0 and not car.top then need = math.max(need, LC_MIN_GAP + PLAYER_HEADWAY * vo + PLAYER_S * closing) end
         if math.abs(d) < need then return false end
       end
     end
@@ -568,10 +746,11 @@ function M.decide(ctx)
     local distDeadline = ahead(poly, car.s, deadline)
     local pastChangeBy = distDeadline < NO_CHANGE_ZONE
     if ignore.lane and distDeadline >= 0 then
-      -- stays in the wrong lane until the last moment, then cuts across without looking
+      -- stays in the wrong lane until the last moment, then cuts across; only for the player does it look
       out.phase = 'drive'
       if distDeadline <= LATE_LANE then
         out.doLaneChange = stepToward(net, lane, targetLane, car.s)
+        if out.doLaneChange and not laneGapOk(ctx, lane, out.doLaneChange, true) then out.doLaneChange = nil end
         if out.doLaneChange then out.broke = 'lane' end
       end
       return finish(nil)
@@ -651,26 +830,45 @@ function M.decide(ctx)
       end
     end
   end
+  local function passFrom(o)
+    local limit = network.speedAt(net, car.laneId, wrap(poly, car.s)) or 0
+    if limit < FAST_KMH then return PASS_DIST end
+    local want = math.max(car.speed, limit / 3.6 * math.min(1, car.speedX or 1))
+    return math.max(PASS_DIST, PASS_S * car.speed + PASS_CLOSING_S * math.max(0, want - speedOf(o)))
+  end
+  -- on a fast road nobody pulls out behind a car that is no faster than the one in front
+  local function worthIt(nid, leader, best)
+    if (network.speedAt(net, car.laneId, wrap(poly, car.s)) or 0) < FAST_KMH then return true end
+    local np = network.lane(net, nid).poly
+    local ns = spline.closestS(np, spline.pointAt(poly, car.s))
+    for _, o in ipairs(ctx.others or {}) do
+      if o.id ~= car.id and o.laneId == nid and not o.connId and o.s then
+        local d = spline.aheadDist(np, ns, o.s)
+        if np.closed and d > np.length / 2 then d = -1 end
+        if d > 0 and d < best + UNDER_ROOM and speedOf(o) < speedOf(leader) + 1 then return false end
+      end
+    end
+    return true
+  end
   local function tryPass()
     if not canChangeHere or (car.latD or 0) > 1.0 then return nil end
     -- car.top (km/h): a race, the limit does not matter. It leaves its lane only for a car it would soon have to
     -- brake for, and not again right after the last time
     if car.top and car.sinceChange and car.sinceChange < RACE_CHANGE_S then return nil end
     local speedKmh = car.top or network.speedAt(net, car.laneId, wrap(poly, car.s))
-    local far = PASS_DIST
     local leader, best = nil, math.huge
     for _, o in ipairs(ctx.others or {}) do
       if o.id ~= car.id and o.laneId == car.laneId and not o.connId and o.s then
         local d = spline.aheadDist(poly, car.s, o.s)
         if poly.closed and d > poly.length / 2 then d = -1 end
-        if d > 0 and (car.top or d <= far) and d < best then leader, best = o, d end
+        if d > 0 and (car.top or d <= passFrom(o)) and d < best then leader, best = o, d end
       end
     end
     if leader and car.top and best > RACE_CLOSE + RACE_CLOSE_S * math.max(0, car.speed - speedOf(leader)) then return nil end
     if not leader or speedOf(leader) * 3.6 >= speedKmh - prof(ctx, 'passDeltaKmh') then return nil end
     local left, right = network.adjacentLanes(net, car.laneId, wrap(poly, car.s))
     local nid = (net.drivingSide == 'left') and right or left
-    if nid and usable(nid) and roomFor(nid) and laneGapOk(ctx, lane, nid) then return nid end
+    if nid and usable(nid) and roomFor(nid) and (car.top or worthIt(nid, leader, best)) and laneGapOk(ctx, lane, nid) then return nid end
     -- undertaking: the slow side, when it is free for a good way ahead
     nid = car.undertake and ((net.drivingSide == 'left') and left or right)
     if nid and usable(nid) and roomFor(nid) and laneGapOk(ctx, lane, nid) then
@@ -688,6 +886,23 @@ function M.decide(ctx)
 
   -- a change just because (car.wish, timed by the director): the neighbour lane with the most room ahead
   local function tryWish()
+    if (network.speedAt(net, car.laneId, wrap(poly, car.s)) or 0) >= FAST_KMH then
+      -- a fast road: back to the slow side once there is nobody to pass for a good while; no other change without a reason
+      if car.wish == nil or not canChangeHere or car.speed < WISH_SPEED or (car.latD or 0) > 0.5 or (car.sinceChange or math.huge) < KEEP_S * (car.keepX or 1) then return nil end
+      local left, right = network.adjacentLanes(net, car.laneId, wrap(poly, car.s))
+      local nid = (net.drivingSide == 'left') and left or right
+      local nl = nid and network.lane(net, nid)
+      if not nl or nl.extra and not (plan.connId and route.sameExit(net, plan.connId, nid)) or not roomFor(nid) then return nil end
+      local ns = spline.closestS(nl.poly, spline.pointAt(poly, car.s))
+      for _, o in ipairs(ctx.others or {}) do
+        if o.laneId == nid and not o.connId and o.s and o.id ~= car.id then
+          local d, closing = spline.aheadDist(nl.poly, ns, o.s), car.speed - speedOf(o)
+          if nl.poly.closed and d > nl.poly.length / 2 then d = -1 end
+          if d > 0 and closing > 0.5 and d < passFrom(o) + KEEP_ROOM + KEEP_CLOSING_S * closing then return nil end
+        end
+      end
+      return laneGapOk(ctx, lane, nid) and nid or nil
+    end
     if not car.wish or poly.closed or not canChangeHere or car.speed < WISH_SPEED or (car.latD or 0) > 1.0 then return nil end
     local a, b = network.adjacentLanes(net, car.laneId, wrap(poly, car.s))
     local best, bestRoom

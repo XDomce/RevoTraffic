@@ -1,4 +1,279 @@
 {
+  "rt_board_allWays": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_allWays.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_allWays",
+    "name": "rt_board_allWays",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_divider": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_divider.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_divider",
+    "name": "rt_board_divider",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_dividerTop": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_dividerTop.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_dividerTop",
+    "name": "rt_board_dividerTop",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_left": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_left.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_left",
+    "name": "rt_board_left",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_leftRight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_leftRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_leftRight",
+    "name": "rt_board_leftRight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_newLeft": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_newLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_newLeft",
+    "name": "rt_board_newLeft",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_newRight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_newRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_newRight",
+    "name": "rt_board_newRight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_right": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_right.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_right",
+    "name": "rt_board_right",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_straight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_straight",
+    "name": "rt_board_straight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_straightLeft": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_straightLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_straightLeft",
+    "name": "rt_board_straightLeft",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_straightRight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_board_straightRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_straightRight",
+    "name": "rt_board_straightRight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_board_white": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_board_white",
+    "name": "rt_board_white",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
   "rt_housing_black": {
     "Stages": [
       {
@@ -1541,6 +1816,29 @@
     "translucentBlendOp": "None",
     "version": 1.5
   },
+  "rt_sign_allWays": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_allWays.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_allWays",
+    "name": "rt_sign_allWays",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
   "rt_sign_left": {
     "Stages": [
       {
@@ -1561,6 +1859,29 @@
     "class": "Material",
     "mapTo": "rt_sign_left",
     "name": "rt_sign_left",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_sign_leftRight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_sign_leftRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_sign_leftRight",
+    "name": "rt_sign_leftRight",
     "translucentBlendOp": "None",
     "version": 1.5
   },
@@ -1699,6 +2020,121 @@
     "class": "Material",
     "mapTo": "rt_sign_yield",
     "name": "rt_sign_yield",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_table_sideAhead": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_table_sideAhead.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_table_sideAhead",
+    "name": "rt_table_sideAhead",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_table_sideLeft": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_table_sideLeft.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_table_sideLeft",
+    "name": "rt_table_sideLeft",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_table_sideRight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_table_sideRight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_table_sideRight",
+    "name": "rt_table_sideRight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_table_straight": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_table_straight.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_table_straight",
+    "name": "rt_table_straight",
+    "translucentBlendOp": "None",
+    "version": 1.5
+  },
+  "rt_table_turn": {
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorMap": "/art/shapes/revoTraffic/rt_table_turn.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ],
+    "class": "Material",
+    "mapTo": "rt_table_turn",
+    "name": "rt_table_turn",
     "translucentBlendOp": "None",
     "version": 1.5
   }

@@ -235,7 +235,15 @@ end
 local function fmtScale(x) return string.format('%g', x) end
 
 local function spawnProp(item, prop)
-  if prop.kind == 'sign' then
+  if prop.kind == 'sign' and prop.lanes then
+    for i, part in ipairs(lights.boardParts(prop)) do
+      spawnStatic(item, M.PREFIX .. prop.id .. '_board' .. i, part.shape, part.pos, prop.heading, part.k and ('1 1 ' .. fmtScale(part.k)))
+    end
+    return
+  elseif prop.kind == 'sign' then
+    for i, t in ipairs(lights.tableParts(prop)) do
+      spawnStatic(item, M.PREFIX .. prop.id .. '_table' .. i, t.shape, t.pos, prop.heading)
+    end
     spawnStatic(item, M.PREFIX .. prop.id .. '_prop', 'rt_sign_' .. (prop.arrow or 'straight'), prop.pos, prop.heading)
     return
   elseif prop.kind == 'truss' then

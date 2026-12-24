@@ -274,20 +274,69 @@ function M.sameExit(net, connId, nid)
   end
 end
 
+-- Radius (m) of a lane's bend at s, for lanes of 70 km/h and more (nil below: junctions are close there). A road drawn by
+-- hand wavers a little, and nobody brakes for that: measured on the lane averaged over SMOOTH m to each side, unless
+-- that is more than OFF m beside it - then it is a real bend
+local SMOOTH, OFF, ARM, FAST = 8, 0.35, 3, 70 -- samples of 2 m, m, samples, km/h
+local bends = setmetatable({}, { __mode = 'k' })
+local function bendsOf(poly)
+  local n = math.floor(poly.length / STEP)
+  if n < 2 * (SMOOTH + ARM) + 2 then return {} end
+  local closed = poly.closed
+  local P, Q, out = {}, {}, { n = n }
+  local function at(i) return closed and i % n or math.max(0, math.min(n, i)) end
+  for i = 0, n do P[i] = spline.pointAt(poly, i * STEP) end
+  for i = 0, n do
+    local w = closed and SMOOTH or math.min(SMOOTH, i, n - i)
+    local x, y = 0, 0
+    for k = i - w, i + w do local p = P[at(k)]; x, y = x + p.x, y + p.y end
+    Q[i] = { x = x / (2 * w + 1), y = y / (2 * w + 1) }
+  end
+  local function radius(T, i, arm)
+    local a, b, c = T[at(i - arm)], T[at(i)], T[at(i + arm)]
+    local h = math.atan2(c.y - b.y, c.x - b.x) - math.atan2(b.y - a.y, b.x - a.x)
+    h = math.abs((h + math.pi) % (2 * math.pi) - math.pi)
+    return arm * STEP / math.max(h, 1e-5)
+  end
+  local edge = SMOOTH + ARM
+  for i = 0, n do
+    -- close to an open end there is too little to average: as at the first place where there is enough, unless it bends sharply
+    local j = closed and i or math.max(edge, math.min(n - edge, i))
+    local r = radius(Q, j, ARM)
+    if j ~= i then
+      local k = math.max(2 * ARM, math.min(n - 2 * ARM, i))
+      local own = radius(P, k, 2 * ARM)
+      if own < 150 then r = math.min(r, own) end
+    end
+    if math.sqrt((Q[i].x - P[i].x) ^ 2 + (Q[i].y - P[i].y) ^ 2) > OFF then r = math.min(r, radius(P, math.max(1, math.min(n - 1, i)), 1)) end
+    out[i] = r
+  end
+  return out
+end
+function M.radiusAt(net, laneId, s)
+  local l = network.lane(net, laneId)
+  if not l or (network.speedAt(net, laneId, s) or 0) < FAST then return nil end
+  local b = bends[l.poly]
+  if not b then b = bendsOf(l.poly); bends[l.poly] = b end
+  if not b.n then return nil end
+  local i = math.floor(s / STEP + 0.5)
+  return b[l.poly.closed and i % b.n or math.max(0, math.min(b.n, i))]
+end
+
 function M.pathAlong(net, laneId, s, connId, horizonM)
   local out = {}
   local used = 0
-  local function emit(poly, from, to, speedFn)
+  local function emit(poly, from, to, speedFn, id)
     -- points from `from` to `to` (arc length on poly, to >= from), then the end point
     local len = to - from
     local d = (#out > 0) and STEP or 0 -- first point duplicates the previous segment's end
     while d < len - 1e-6 and used + d < horizonM do
-      out[#out + 1] = { pos = spline.pointAt(poly, from + d), speedKmh = speedFn(from + d) }
+      out[#out + 1] = { pos = spline.pointAt(poly, from + d), speedKmh = speedFn(from + d), r = id and M.radiusAt(net, id, from + d) }
       d = d + STEP
     end
     if used + len <= horizonM + 1e-6 then
       if #out == 0 or len > 1e-6 or d == 0 then
-        out[#out + 1] = { pos = spline.pointAt(poly, to), speedKmh = speedFn(to) }
+        out[#out + 1] = { pos = spline.pointAt(poly, to), speedKmh = speedFn(to), r = id and M.radiusAt(net, id, to) }
       end
     end
     used = used + math.min(len, math.max(0, horizonM - used))
@@ -304,7 +353,7 @@ function M.pathAlong(net, laneId, s, connId, horizonM)
     local to = s + math.min(avail, horizonM)
     local d = 0
     while d < to - s + 1e-6 do
-      out[#out + 1] = { pos = spline.pointAt(poly, s + d), speedKmh = laneSpeed(s + d) }
+      out[#out + 1] = { pos = spline.pointAt(poly, s + d), speedKmh = laneSpeed(s + d), r = M.radiusAt(net, laneId, s + d) }
       d = d + STEP
     end
     return out
@@ -313,17 +362,17 @@ function M.pathAlong(net, laneId, s, connId, horizonM)
   local ahead = spline.aheadDist(poly, s, fromS)
   if ahead < 0 then ahead = 0 end
   -- lane part (s -> fromS), expressed as unwrapped s so pointAt wraps on closed lanes
-  if not emit(poly, s, s + ahead, laneSpeed) then return out end
+  if not emit(poly, s, s + ahead, laneSpeed, laneId) then return out end
   local g = connectors.geometry(net, connId)
   local toLane = network.lane(net, c.toLane)
   local connSpeed = function(x)
-    return math.min(network.speedAt(net, laneId, fromS), network.speedAt(net, c.toLane, c.toS))
+    return math.min(network.speedAt(net, laneId, fromS), network.speedAt(net, c.toLane, c.toS), c.speedKmh or math.huge)
   end
   if not emit(g, 0, g.length, connSpeed) then return out end
   local tpoly = toLane.poly
   local avail = tpoly.closed and horizonM or math.max(0, tpoly.length - c.toS)
   local tspeed = function(x) return network.speedAt(net, c.toLane, tpoly.closed and x % tpoly.length or x) end
-  emit(tpoly, c.toS, c.toS + math.min(avail, math.max(0, horizonM - used)), tspeed)
+  emit(tpoly, c.toS, c.toS + math.min(avail, math.max(0, horizonM - used)), tspeed, c.toLane)
   return out
 end
 

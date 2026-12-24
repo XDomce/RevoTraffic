@@ -16,9 +16,10 @@ end
 
 local function idNum(id) return tonumber(id:match('(%d+)$')) or 0 end
 
-local function sortedIds(net)
+-- ids in order; only(c): of these connectors
+local function sortedIds(net, only)
   local ids = {}
-  for id in pairs(net.connectors) do ids[#ids + 1] = id end
+  for id, c in pairs(net.connectors) do if not only or only(c) then ids[#ids + 1] = id end end
   table.sort(ids, function(a, b) return idNum(a) < idNum(b) end)
   return ids
 end
@@ -33,9 +34,7 @@ function M.group(net, connId)
   local c = net.connectors[connId]
   if not c then error('no such connector ' .. tostring(connId)) end
   local out = {}
-  for _, id in ipairs(sortedIds(net)) do
-    if sameGroup(c, net.connectors[id]) then out[#out + 1] = id end
-  end
+  out = sortedIds(net, function(o) return sameGroup(c, o) end)
   return out, c.fromS == nil
 end
 
@@ -119,18 +118,12 @@ end
 function M.continueProb(net, laneId, fromS)
   local probe = { fromLane = laneId, fromS = fromS }
   local sum = 0
-  for _, id in ipairs(sortedIds(net)) do
-    local c = net.connectors[id]
-    if sameGroup(probe, c) then sum = sum + c.prob end
-  end
+  for _, id in ipairs(sortedIds(net, function(c) return sameGroup(probe, c) end)) do sum = sum + net.connectors[id].prob end
   return math.max(0, 100 - sum)
 end
 
 function M.outgoing(net, laneId)
-  local out = {}
-  for _, id in ipairs(sortedIds(net)) do
-    if net.connectors[id].fromLane == laneId then out[#out + 1] = id end
-  end
+  local out = sortedIds(net, function(c) return c.fromLane == laneId end)
   table.sort(out, function(a, b)
     local sa, sb = net.connectors[a].fromS, net.connectors[b].fromS
     if sa == sb then return idNum(a) < idNum(b) end
@@ -164,6 +157,7 @@ function M.geometryKey(net, connId)
   for _, q in ipairs(c.ctrl or {}) do
     parts[#parts + 1] = string.format('%.9g,%.9g,%.9g', q.x, q.y, q.z or 0)
   end
+  if c.path then local m = c.path[math.ceil(#c.path / 2)]; parts[#parts + 1] = string.format('%d,%.9g,%.9g', #c.path, m.x, m.y) end
   return table.concat(parts, ';')
 end
 
@@ -192,6 +186,11 @@ end
 function M.geometry(net, connId)
   local c = net.connectors[connId]
   if not c then error('no such connector ' .. tostring(connId)) end
+  if c.path then -- made by deadEnds
+    local s, acc = { 0 }, 0
+    for i = 2, #c.path do acc = acc + vec.dist(c.path[i - 1], c.path[i]); s[i] = acc end
+    return { pts = c.path, s = s, length = acc, closed = false }
+  end
   local p0, t0, p3, t3 = endpoints(net, c)
   if c.ctrl and #c.ctrl > 0 then return shapedGeometry(c, p0, t0, p3, t3) end
   local chord = vec.dist(p0, p3)
@@ -272,6 +271,7 @@ function M.setYieldPriority(net, connId, n)
   c.yieldPriority = math.max(0, math.floor((tonumber(n) or 0) + 0.5))
 end
 
+-- rule = nil: back to yield, or straight on where the road just goes on into the next one (c.through)
 function M.setRoadEndRule(net, roadId, whichEnd, rule)
   local road = net.roads[roadId]
   if not road then error('no such road ' .. tostring(roadId)) end
@@ -281,7 +281,7 @@ function M.setRoadEndRule(net, roadId, whichEnd, rule)
   for _, c in pairs(net.connectors) do
     if c.fromS == nil and not c.ruleOverride then
       local l = network.lane(net, c.fromLane)
-      if l and l.roadId == roadId and l.dir == dir then c.rule = rule end
+      if l and l.roadId == roadId and l.dir == dir then c.rule = rule or (c.through and 'rightOfWay' or 'yield') end
     end
   end
 end

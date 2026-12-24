@@ -41,6 +41,7 @@ local route = require('revoTraffic/route')
 local goal = require('revoTraffic/goal')
 local rules = require('revoTraffic/rules')
 
+local nearTraffic = require('revoTraffic/nearTraffic')
 local M = {}
 
 M.DECISION_DT = 0.25     -- s between decision ticks (glue)
@@ -80,6 +81,7 @@ M.CROSS_HOLD_BACK = 8.0  -- m (centre) before a laneCross point where a main-lan
 M.JOIN_HOLD_BACK = 12.0  -- m (centre) before a join point: car length + margin behind the joiner
 M.AT_LINE = 3.0          -- m: as rules.AT_LINE; overshooting a held line by less is still "at the line"
 M.RAW_REBUILD_M = 15.0   -- m: cached raw path is rebuilt after the car moved this far on it
+M.MUTUAL_S = 3.0       -- s two cars stand in each other's way before one squeezes past
 M.HOLD_TIMEOUT = 20.0    -- s holding behind a stationary blocker before creeping
 M.CREEP_KMH = 10
 M.CREEP_MAX_S = 30.0     -- creeping ends after this long ...
@@ -228,18 +230,22 @@ end
 
 function M.setNetwork(state, net)
   state.net = net
+  state.places = nil
   geoCache[net] = nil
   state.conflicts = conflicts.build(net)
   state.laneEntries = buildLaneEntries(net, state.conflicts)
   -- effective (light) rules: none until the glue sets them
   state.ruleMap, state.lightInfo = {}, {}
   state.ruleOf = function(c) return state.ruleMap[c.id] or c.rule end
+  state.geo = function(id) return geo(net, id) end
+  state.onward = {}
   state.laneIds = allLaneIds(net)
   state.connIds = sortedKeys(net.connectors)
+  state.rings = nearTraffic.rings(net, state.laneIds)
   -- network entry lanes: open lanes no connector arrives at the start of (respawn there first)
   local fed = {}
   for _, c in pairs(net.connectors) do
-    if (c.toS or 0) < 1 then fed[c.toLane] = true end
+    if (c.toS or 0) < 1 and not c.auto then fed[c.toLane] = true end
   end
   state.entryLaneIds = {}
   for _, lid in ipairs(state.laneIds) do
@@ -304,7 +310,7 @@ function M.hasRoads(net) return net ~= nil and next(net.roads or {}) ~= nil end
 local function resetCar(car)
   car.connId, car.connS, car.plan, car.nextPlan, car.decS, car.decPrev = nil, nil, nil, nil, nil, nil
   car.rs = rules.newCarState()
-  car.roam, car.wishAt = nil, nil
+  car.roam, car.wishAt, car.change = nil, nil, nil
   car.mode, car.lastSig, car.lastSent = nil, nil, -math.huge
   car.holdT, car.stuckT, car.lostT, car.creep = 0, 0, 0, nil
 end
@@ -365,6 +371,22 @@ function M.pickSpawns(state, vehicles, n, rng, atStart, reserved)
     end
   end
   return out
+end
+
+-- a place near the camera (state.focus = { pos, dir }) while cfg.near = { radius } is on; nil = none
+function M.pickNear(state, vehicles, rng, reserved)
+  local n = state.cfg.near
+  if not (n and state.focus) then return nil end
+  state.places = state.places or nearTraffic.places(state.net, state.laneIds, state.rings)
+  return nearTraffic.pick(state.places, state.focus, n.radius, vehicles, rng, reserved)
+end
+
+-- a car far from the camera that nobody would miss; minDist: other than beyond the circle
+function M.farCar(state, minDist)
+  if not state.focus then return nil end
+  local b = state.cfg.behaviour
+  return nearTraffic.farthest(state.cars, state.focus, state.cfg.near and state.cfg.near.radius or 250,
+    function(id) return b and b.directive and b.directive(id) end, state.now, minDist)
 end
 
 -- a place to start from towards pos: a way there, not too near, out of the camera's sight. nil = no way at all
@@ -463,6 +485,7 @@ local function changeLane(state, car, nid, pos, byChoice)
   car.laneId, car.s = nid, ns
   car.latD = vec.dist(spline.pointAt(nl.poly, ns), pos)
   car.laneChangeAt = state.now
+  car.change = nil
   -- merged out of an ending lane: that join is done, plan on from here
   local c = plan and plan.connId and net.connectors[plan.connId]
   if c and c.fromLane == old.id and c.toLane == nid and c.fromS == nil then
@@ -478,7 +501,7 @@ local function enterLane(state, car, laneId, pos)
   local lane = network.lane(state.net, laneId)
   car.laneId = laneId
   car.s = (spline.closestS(lane.poly, pos))
-  car.connId, car.connS, car.roam = nil, nil, nil
+  car.connId, car.connS, car.roam, car.change = nil, nil, nil, nil
   car.plan, car.decS, car.decPrev = car.nextPlan, car.nextDecS, nil
   car.nextPlan, car.nextDecS = nil, nil
   car.creep = nil
@@ -487,13 +510,22 @@ local function enterLane(state, car, laneId, pos)
 end
 
 -- returns false when the car is lost this tick
+-- place along a connector and distance from it. A way that turns round comes back close to where it began: only the
+-- stretch around the last place (from) counts there
+local function placeOn(c, g, pos, from)
+  if not c.auto then return spline.closestS(g, pos) end
+  local a = math.max(0, from - 4)
+  local s, d = spline.closestS(spline.slice(g, a, math.min(g.length, from + 8)), pos)
+  return a + s, d
+end
+
 local function track(state, car, v)
   local net = state.net
   if car.connId then
     local c = net.connectors[car.connId]
     if not c then return false end
     local g = geo(net, car.connId)
-    local gs, gd = spline.closestS(g, v.pos)
+    local gs, gd = placeOn(c, g, v.pos, car.connS or 0)
     if gs >= g.length - 1.5 then
       -- the next plan was made at toS (its frame is the target lane's s, unwrapped from toS)
       enterLane(state, car, c.toLane, v.pos)
@@ -514,11 +546,12 @@ local function track(state, car, v)
   local s, d = spline.closestS(lane.poly, v.pos)
   if d > lostTol(lane) then return false end
   car.s, car.latD = s, d
+  if car.change and d <= 0.2 and (car.odo or 0) - car.change.at > 0.8 * car.change.len then car.change = nil end
   local plan = car.plan
   local c = plan and plan.connId and net.connectors[plan.connId]
   if c and c.fromLane == car.laneId then
     local g = geo(net, c.id)
-    local gs, gd = spline.closestS(g, v.pos)
+    local gs, gd = placeOn(c, g, v.pos, 0)
     local lineS = c.fromS or lane.poly.length
     local ahead = spline.aheadDist(lane.poly, s, wrapS(lane.poly, lineS))
     -- a car overshooting a line it was held at stays "at the line" (rules treat <= AT_LINE as at it)
@@ -526,7 +559,7 @@ local function track(state, car, v)
     local passed = released and gs > 0.5 and gd < lane.width
       and (ahead < 1.5 or (lane.poly.closed and ahead > lane.poly.length - 8))
     if passed then
-      car.connId, car.connS = c.id, gs
+      car.connId, car.connS, car.change = c.id, gs, nil
       car.nextPlan, car.nextDecS = makePlanOn(state, c.toLane, c.toS, state.rng, false, car.straight and car.raceWays.seen, car.goal)
     end
   end
@@ -575,6 +608,38 @@ local function raceWay(state, laneId, s, connId, H, own, known)
   return out
 end
 
+M.CHANGE_MIN = 12 -- m: how long it takes to move over, at least
+M.CHANGE_S = { 3.4, 5.0, 14, 33 } -- s in town, s on a motorway, and the speeds (m/s) that stand for them
+M.CHANGE_RACE_S = 2.0
+local function changeTime(car)
+  local c = M.CHANGE_S
+  if car.straight then return M.CHANGE_RACE_S end
+  return c[1] + (c[2] - c[1]) * math.max(0, math.min(1, (car.speed - c[3]) / (c[4] - c[3])))
+end
+local function isChanging(state, car)
+  if car.connId then return false end
+  return car.laneChangeAt and state.now - car.laneChangeAt < 1e-9 or car.change ~= nil and (car.latD or 0) > 0.2 or (car.latD or 0) > 1.0
+end
+
+-- a path that ends on a road that goes on: the likeliest way with right of way after it, so that a road made of short
+-- pieces is seen as one. What the car really takes there is decided later
+M.PIECES = 12
+local function onwardOf(state, laneId)
+  local o = state.onward[laneId]
+  if o == nil then
+    o = {}
+    local ids = connectors.outgoing(state.net, laneId)
+    for _, id in ipairs(ids) do
+      local c = state.net.connectors[id]
+      if c.fromS == nil and not c.auto then o[#o + 1] = c end
+    end
+    table.sort(o, function(a, b) if a.prob ~= b.prob then return a.prob > b.prob end return a.id < b.id end)
+    state.onward[laneId] = o
+  end
+  return o[1] and o[1].prob > 0 and state.ruleOf(o[1]) == 'rightOfWay' and o[1] or nil
+end
+-- the lane a path from laneId over connId ends on
+local function endLane(state, laneId, connId) return connId and state.net.connectors[connId].toLane or laneId end
 local function buildRawPath(state, car, pos)
   local net = state.net
   local H = horizonOf(car)
@@ -596,7 +661,7 @@ local function buildRawPath(state, car, pos)
     local rest = car.straight and raceWay(state, c.toLane, c.toS or 0, onward, math.max(0, H - used), not nconn or onward ~= nil, car.raceWays)
       or route.pathAlong(net, c.toLane, c.toS, onward, math.max(0, H - used))
     for _, p in ipairs(rest) do out[#out + 1] = p end
-    return out
+    return out, endLane(state, c.toLane, onward)
   end
   local plan = car.plan or {}
   local c = plan.connId and net.connectors[plan.connId]
@@ -604,26 +669,54 @@ local function buildRawPath(state, car, pos)
   local lane = network.lane(net, car.laneId)
   local startS = car.s
   local out = {}
-  if (car.laneChangeAt and state.now - car.laneChangeAt < 1e-9) or (car.latD or 0) > 1.0 then
+  if isChanging(state, car) then
     -- lane change: from where the car is, onto the new lane a little ahead
-    local lead = math.max(12, 1.5 * car.speed)
+    local lead = math.max(M.CHANGE_MIN, changeTime(car) * car.speed)
+    if useConn then -- in the lane before it leaves it again
+      lead = math.min(lead, math.max(M.CHANGE_MIN, spline.aheadDist(lane.poly, startS, c.fromS or lane.poly.length)))
+    end
     local sp = network.speedAt(net, car.laneId, wrapS(lane.poly, startS))
     out[1] = { pos = pos, speedKmh = sp }
-    startS = startS + lead
-    if not lane.poly.closed then startS = math.min(startS, lane.poly.length) end
-    -- the diagonal onto the new lane is filled with ~2 m points (leader detection needs them)
-    local land = spline.pointAt(lane.poly, wrapS(lane.poly, startS))
-    local span = vec.dist(pos, land)
-    local k = math.floor(span / 2)
-    for j = 1, k - 1 do
-      local f = j / k
-      out[#out + 1] = { pos = vec.add(pos, vec.scale(vec.sub(land, pos), f)), speedKmh = sp }
+    if not lane.poly.closed then lead = math.min(lead, math.max(0, lane.poly.length - startS)) end
+    -- an S from its place and heading into the new lane, as a corner in the path would be braked for; ~2 m between
+    -- the points (leader detection needs them)
+    local s0 = wrapS(lane.poly, startS)
+    local t0 = spline.tangentAt(lane.poly, s0)
+    local off = vec.sub(pos, spline.pointAt(lane.poly, s0))
+    local side = off.y * t0.x - off.x * t0.y
+    local h = car.heading
+    local slope = h and (h.x * t0.x + h.y * t0.y) > 0.5 and (h.y * t0.x - h.x * t0.y) / (h.x * t0.x + h.y * t0.y) or 0
+    slope = math.max(-0.35, math.min(0.35, slope))
+    -- one S from where it began to its end, however often the path is sent anew meanwhile; what the car is off it fades out
+    local odo, ch = car.odo or 0, car.change
+    if not ch or odo - ch.at >= ch.len - M.CHANGE_MIN then
+      ch = { at = odo, len = lead, side = side, slope = slope * lead }
+      car.change = car.laneChangeAt and ch or nil
     end
+    local function across(x)
+      local u = math.min(1, x / ch.len)
+      return ch.side * (1 - u ^ 3 * (10 - 15 * u + 6 * u * u)) + ch.slope * (u - u ^ 3 * (6 - 8 * u + 3 * u * u))
+    end
+    local done = odo - ch.at
+    lead = math.min(lead, ch.len - done)
+    local err = side - across(done)
+    local k = math.floor(lead / 2)
+    for j = 1, k - 1 do
+      local u = j / k
+      local y = across(done + u * lead) + err * (1 - u) ^ 2 * (1 + 2 * u)
+      local x = wrapS(lane.poly, startS + u * lead)
+      local p, t = spline.pointAt(lane.poly, x), spline.tangentAt(lane.poly, x)
+      local n = math.max(1e-6, math.sqrt(t.x * t.x + t.y * t.y))
+      local r = route.radiusAt(net, car.laneId, x) -- the road's bend and that of the S
+      out[#out + 1] = { pos = vec.new(p.x - t.y / n * y, p.y + t.x / n * y, p.z), speedKmh = sp,
+        r = r and 1 / (1 / r + 5.8 * math.abs(ch.side) / ch.len ^ 2) }
+    end
+    startS = startS + lead
   end
   local way = car.straight and raceWay(state, car.laneId, startS, useConn, H, not c or useConn ~= nil, car.raceWays)
     or route.pathAlong(net, car.laneId, startS, useConn, H)
   for _, p in ipairs(way) do out[#out + 1] = p end
-  return out
+  return out, endLane(state, car.laneId, useConn)
 end
 
 local function pathLength(raw)
@@ -637,7 +730,7 @@ end
 -- car's projection is put first. Returns raw, terminal (the path ends before the horizon).
 local function rawPath(state, car, pos)
   local net = state.net
-  local changing = (car.laneChangeAt and state.now - car.laneChangeAt < 1e-9) or (car.latD or 0) > 1.0
+  local changing = isChanging(state, car)
   local key = table.concat({ car.connId and ('c' .. car.connId) or ('l' .. tostring(car.laneId)),
     tostring(car.plan and car.plan.connId), tostring(car.nextPlan and car.nextPlan.connId), horizonOf(car), car.straight and 'race' or '' }, '|')
   local cache = car.rawCache
@@ -647,15 +740,27 @@ local function rawPath(state, car, pos)
   if cache and not changing and cache.key == key then
     local moved = spline.aheadDist(poly, cache.s0, s)
     if moved >= 0 and moved < M.RAW_REBUILD_M then
-      local out = { { pos = spline.pointAt(poly, s), speedKmh = cache.raw[1].speedKmh } }
+      local out = { { pos = spline.pointAt(poly, s), speedKmh = cache.raw[1].speedKmh, r = cache.raw[1].r } }
       for i, p in ipairs(cache.raw) do
         if cache.cum[i] > moved + 0.5 then out[#out + 1] = p end
       end
       return out, cache.terminal
     end
   end
-  local raw = buildRawPath(state, car, pos)
-  local terminal = pathLength(raw) < horizonOf(car) - 1
+  local raw, last = buildRawPath(state, car, pos)
+  local H, len = horizonOf(car), pathLength(raw)
+  for _ = 1, M.PIECES do
+    -- points are 2 m apart: a path up to 2 m short is a whole one
+    if len >= H - 4 or car.straight then break end
+    local c = network.lane(net, last).poly.closed and nil or onwardOf(state, last)
+    if not c then break end
+    local g = geo(net, c.id)
+    local sp = math.min(raw[#raw].speedKmh or 50, network.speedAt(net, c.toLane, c.toS))
+    for x = 2, g.length - 1, 2 do raw[#raw + 1] = { pos = spline.pointAt(g, x), speedKmh = sp } end
+    for _, p in ipairs(route.pathAlong(net, c.toLane, c.toS, nil, math.max(2, H - len - g.length))) do raw[#raw + 1] = p end
+    last, len = c.toLane, pathLength(raw)
+  end
+  local terminal = pathLength(raw) < H - 4
   if changing then car.rawCache = nil
   else
     local cum, d = { 0 }, 0
@@ -789,7 +894,10 @@ function M.updateCruise(car, limit)
     c.phase = 'coast'; drawCruise(c)
   elseif c.phase == 'coast' and car.speed <= c.lo * limit + 0.15 then
     c.phase = 'gas'; drawCruise(c)
-  end
+  else return c end
+  -- on a fast road a driver holds his speed more evenly
+  local k = 1 - 0.65 * math.max(0, math.min(1, (limit - 16) / 18))
+  c.hi, c.lo = 1 + (c.hi - 1) * k, 1 - (1 - c.lo) * k
   return c
 end
 
@@ -841,6 +949,7 @@ end
 --   opts = { v0 (m/s), capKmh, holdD (m along the path: stop there), leaderD, leaderV, terminal (stop at end),
 --            cruise (car.cruise: speed limits are a target, not a cap; without it they are never exceeded),
 --            traits (behaviour factors, see above) }
+M.EASE, M.EASE_S, M.EASE_K, M.EASE_T = 0.9, 0.25, 0.12, 5 -- m/s2 rolling off the gas, s more than the shortest gap, m/s per m too near, s to close up
 function M.scriptPath(raw, opts)
   opts = opts or {}
   local tr = opts.traits or NEUTRAL
@@ -871,7 +980,7 @@ function M.scriptPath(raw, opts)
     end
     if d[cut] > hd + 1e-6 then
       local f = (hd - d[cut - 1]) / (d[cut] - d[cut - 1])
-      pts[cut] = { pos = vec.lerp(pts[cut - 1].pos, pts[cut].pos, f), speedKmh = pts[cut].speedKmh }
+      pts[cut] = { pos = vec.lerp(pts[cut - 1].pos, pts[cut].pos, f), speedKmh = pts[cut].speedKmh, r = pts[cut].r }
       d[cut] = hd
     end
     for i = #pts, cut + 1, -1 do pts[i] = nil; d[i] = nil end
@@ -879,6 +988,17 @@ function M.scriptPath(raw, opts)
   end
   local n = #pts
   local v, limit = {}, {}
+  -- a slower car ahead: off the gas early and down to its speed; the braking below is for when that is not enough
+  local easeTo
+  if opts.leaderD and opts.leaderV and not opts.topKmh then
+    local want = mul(tr, 'followGap', M.FOLLOW_GAP) + (mul(tr, 'headway', M.HEADWAY) + M.REACTION + M.EASE_S) * opts.leaderV
+    local closing = math.max(0, 1 - opts.leaderV / math.max(opts.v0 or 0, 3)) -- m nearer per m driven
+    easeTo = function(at)
+      local room = opts.leaderD - want - closing * at
+      if room <= 0 then return math.max(0, opts.leaderV + M.EASE_K * room) end
+      return opts.leaderV + math.min(math.sqrt(2 * M.EASE * room), room / M.EASE_T)
+    end
+  end
   -- curve speed: heading change over the two neighbouring segments
   local curveCap = {}
   for i = 2, n - 1 do
@@ -886,7 +1006,8 @@ function M.scriptPath(raw, opts)
     local h1, h2 = math.atan2(b.y - a.y, b.x - a.x), math.atan2(c.y - b.y, c.x - b.x)
     local turn = math.abs((h2 - h1 + math.pi) % (2 * math.pi) - math.pi)
     local len = (d[i + 1] - d[i - 1]) / 2
-    if turn > 1e-4 and len > 1e-6 then curveCap[i] = math.sqrt(latAcc * len / turn) end
+    if pts[i].r then curveCap[i] = math.sqrt(latAcc * pts[i].r)
+    elseif turn > 1e-4 and len > 1e-6 then curveCap[i] = math.sqrt(latAcc * len / turn) end
   end
   for i = 1, n do
     limit[i] = opts.topKmh and opts.topKmh / 3.6 or (pts[i].speedKmh or 50) / 3.6 * (tr.speed or 1)
@@ -897,8 +1018,11 @@ function M.scriptPath(raw, opts)
     if opts.leaderD and opts.leaderV then
       -- stop behind where the leader could stop, after REACTION s at our speed
       local gap = opts.leaderD - mul(tr, 'followGap', M.FOLLOW_GAP) - mul(tr, 'headway', M.HEADWAY) * opts.leaderV
+      -- it drives on until the next path is sent (at once when its speed changes), or we would brake where it was
+      gap = gap + opts.leaderV * math.min(M.RESEND_S, d[i] / math.max(opts.v0 or 0, 3))
       x = math.min(x, reactSpeed(math.max(0, gap - d[i]) + opts.leaderV ^ 2 / (2 * M.BRAKE)))
     end
+    if easeTo then x = math.min(x, math.max(easeTo(d[i]), math.sqrt(math.max(0, (opts.v0 or 0) ^ 2 - 2 * M.EASE * d[i])))) end
     v[i] = x
   end
   -- braking: as gently as the room allows. Try COMFORT_DECEL; when the car is already too
@@ -1029,6 +1153,16 @@ local function comesFromRight(state, car, connId, o)
   return d >= -2 and d <= 6 + M.EQUAL_NEAR_S * speedOf(o)
 end
 
+-- we are over the point long before o, on its connector, gets there
+M.AHEAD_S = 1.2
+local function aheadOf(state, car, d, e, o)
+  local c = state.cars[o.id]
+  if c and c.debug and c.debug.leader == car.id and speedOf(o) < 1 and o.s < e.myS then return true end -- it stands and waits for us
+  if car.speed < 3 or o.s >= e.myS then return false end
+  local v, a = speedOf(o), 1.2 * M.ACCEL
+  return (d + M.CAR_HALF_LEN) / car.speed + M.AHEAD_S < (math.sqrt(v * v + 2 * a * math.max(0, e.myS - o.s - M.CAR_HALF_LEN)) - v) / a
+end
+
 local function crossHold(state, car, others, tr)
   if car.connId or not car.laneId then return nil end
   local entries = state.laneEntries[car.laneId]
@@ -1050,7 +1184,7 @@ local function crossHold(state, car, others, tr)
       local yields = e.src.laneYields and d - M.CROSS_HOLD_BACK >= brakeDist(car.speed) - 0.5
       for _, o in ipairs(others) do
         if o.id ~= car.id and (o.connId == e.connId and o.s
-            and (o.s < e.myS or vec.dist(o.pos, e.point) <= M.ZONE_R) or yields and comesFromRight(state, car, e.connId, o)) then
+            and (o.s < e.myS or vec.dist(o.pos, e.point) <= M.ZONE_R) and not aheadOf(state, car, d, e, o) or yields and comesFromRight(state, car, e.connId, o)) then
           local hd = math.max(0, d - (e.kind == 'join' and M.JOIN_HOLD_BACK or M.CROSS_HOLD_BACK))
           if not best or hd < best.d then best = { d = hd, blocker = o.id, s = wrapS(lane.poly, car.s + hd) } end
         end
@@ -1063,9 +1197,15 @@ end
 -- ---------------------------------------------------------------- others[]
 local function buildOthers(state, vehicles, locs)
   local others = {}
+  local still = {} -- since when vehicles that are not ours stand
+  for _, v in ipairs(vehicles) do
+    if speedOf(v) < M.STUCK_SPEED and not state.cars[v.id] then still[v.id] = state.still and state.still[v.id] or state.now end
+  end
+  state.still = still
   for _, v in ipairs(vehicles) do
     -- vehicles we know nothing about (parked, left by the player, props) count like the player
-    local o = { id = v.id, pos = v.pos, vel = v.vel or vec.new(0, 0, 0), isPlayer = (v.isPlayer or v.unknown) or nil }
+    local o = { id = v.id, pos = v.pos, vel = v.vel or vec.new(0, 0, 0), isPlayer = (v.isPlayer or v.unknown) or nil,
+      stillT = still[v.id] and state.now - still[v.id] or nil }
     local car = state.cars[v.id]
     if car and car.off then o.wreck = true end
     if car and not car.off then
@@ -1076,6 +1216,9 @@ local function buildOthers(state, vehicles, locs)
       o.arrivedAt = car.rs.arrivedAt
       o.waitingFor = car.rs.waitingFor
       o.planConnId = car.plan and car.plan.connId or nil
+      o.nextConnId = car.connId and car.nextPlan and car.nextPlan.connId or nil
+      o.behind = car.debug and car.debug.leader or nil
+      o.targetLane = car.plan and car.plan.targetLane or nil
       local b = state.cfg.behaviour
       local d = b and b.directive and b.directive(v.id)
       o.waives = d and d.waive and not car.connId or nil
@@ -1095,6 +1238,37 @@ end
 M.buildOthers = buildOthers
 
 -- ---------------------------------------------------------------- tick
+local function restart(state, car, spot, reserved, cmds, why)
+  reserved[#reserved + 1] = spot.pos
+  if not (finiteVec(spot.pos) and finiteVec(spot.dir)) then log(state, 'respawn spot not finite, skipped'); return end
+  cmds[#cmds + 1] = { kind = 'respawn', vehId = car.id, pos = spot.pos, dir = spot.dir, laneId = spot.laneId, s = spot.s }
+  local origin = car.origin
+  resetCar(car)
+  car.origin = origin
+  car.laneId, car.s, car.speed = spot.laneId, spot.s, 0
+  car.respawnedAt = state.now
+  car.noSpotSince = nil
+  if why == 'too far away' then return end -- all the time, no news
+  car.respawns = (car.respawns or 0) + 1
+  if why ~= 'dead end' or car.respawns <= 3 or car.respawns % 20 == 0 then
+    log(state, string.format('car %s respawned (%s, %d times so far)', tostring(car.id), why, car.respawns))
+  end
+end
+
+-- one car that is far away starts again near the player
+local function bringNear(state, vehicles, reserved, rng, cmds)
+  if not (state.cfg.near and state.focus) or state.now - (state.nearAt or -math.huge) < nearTraffic.EVERY_S then return end
+  state.nearAt = state.now
+  local id = M.farCar(state)
+  if not id then return end
+  local others, res = {}, {}
+  for _, v in ipairs(vehicles) do if v.id ~= id then others[#others + 1] = v end end
+  for _, p in ipairs(reserved) do res[#res + 1] = p end
+  for _, p in ipairs(state.extraReserved or {}) do res[#res + 1] = p end
+  local spot = M.pickNear(state, others, rng, res)
+  if spot then restart(state, state.cars[id], spot, reserved, cmds, 'too far away') end
+end
+
 local function respawnOrDespawn(state, car, vehicles, reserved, rng, cmds, why)
   -- where our lanes end the game's own AI would turn round and drive back against the traffic: only a car that left
   -- the lanes somewhere else goes back to it, the others start again on another road
@@ -1111,7 +1285,7 @@ local function respawnOrDespawn(state, car, vehicles, reserved, rng, cmds, why)
   local res = {}
   for _, p in ipairs(reserved) do res[#res + 1] = p end
   for _, p in ipairs(state.extraReserved or {}) do res[#res + 1] = p end
-  local spot = M.pickSpawns(state, others, 1, rng, true, res)[1]
+  local spot = M.pickNear(state, others, rng, res) or M.pickSpawns(state, others, 1, rng, true, res)[1]
     or M.pickSpawns(state, others, 1, rng, false, res)[1]
   if not spot then
     -- wait (the car stands at its lane end / where it is stuck) and retry every tick
@@ -1123,19 +1297,7 @@ local function respawnOrDespawn(state, car, vehicles, reserved, rng, cmds, why)
       M.NO_SPOT_WAIT))
     return
   end
-  reserved[#reserved + 1] = spot.pos
-  if not (finiteVec(spot.pos) and finiteVec(spot.dir)) then log(state, 'respawn spot not finite, skipped'); return end
-  cmds[#cmds + 1] = { kind = 'respawn', vehId = car.id, pos = spot.pos, dir = spot.dir, laneId = spot.laneId, s = spot.s }
-  local origin = car.origin
-  resetCar(car)
-  car.origin = origin
-  car.laneId, car.s, car.speed = spot.laneId, spot.s, 0
-  car.respawnedAt = state.now
-  car.respawns = (car.respawns or 0) + 1
-  car.noSpotSince = nil
-  if why ~= 'dead end' or car.respawns <= 3 or car.respawns % 20 == 0 then
-    log(state, string.format('car %s respawned (%s, %d times so far)', tostring(car.id), why, car.respawns))
-  end
+  restart(state, car, spot, reserved, cmds, why)
 end
 
 -- reaction time at the front of a queue or at a light; a sleeping driver takes a few seconds more
@@ -1167,10 +1329,10 @@ end
 
 -- now and then a driver changes lanes just because: every LANE_EVERY s, divided by traits.laneChange
 -- (0 = never). The wish stays until there is a lane and a gap for it.
-M.LANE_EVERY = { 10, 30 }
+M.LANE_EVERY = { 30, 90 }
 local function wishesLane(state, car, tr)
   local rate = state.cfg.wishes == false and 0 or tr.laneChange or 1
-  if rate <= 0 then car.wishAt = nil; return false end
+  if rate <= 0 then car.wishAt = nil; return nil end
   if not car.wishAt then
     car.wishSeed = ((car.wishSeed or ((tonumber(car.id) or 1) * 7919 + 13)) * 16807) % 2147483647
     local u = car.wishSeed / 2147483647
@@ -1244,6 +1406,7 @@ end
 
 -- s of a swerve, m at least; the car stays inside its lane
 M.SWERVE_S, M.SWERVE_M = 1.5, 14
+M.ASIDE_V = 0.5 -- m/s sideways inside the lane
 local function swerve(car, d, lane, tr, pts)
   local w = d and d.swerve
   if w and w.n ~= car.swerveN then
@@ -1354,6 +1517,8 @@ local function processCar(state, P, id)
     elseif d and d.move then ctxCar.moveTo = d.move
     elseif d and d.beside then ctxCar.moveTo = laneBeside(net, car, othersById[d.beside]) or car.laneId end
     ctxCar.undertake = undertakes(state, car, tr, rng)
+    ctxCar.speedX = tr.speed or 1
+    ctxCar.keepX = 1 / math.max(0.15, tr.laneChange or 1) -- the lazy ones stay in the fast lane for a while
     local mistakes = mistakesFor(car, b)
     if straight then mistakes = RACE_IGNORES -- no rule counts; a car on its path does
     elseif d and d.awake and mistakes then mistakes.sleep = nil end
@@ -1362,7 +1527,8 @@ local function processCar(state, P, id)
     local profile = state.cfg.profile
     if tr ~= NEUTRAL or mistakes then profile = rulesProfile(profile, tr, mistakes, car.rs.waitT) end
     local out = rules.decide({ net = net, conflicts = state.conflicts, car = ctxCar, others = ctxOthers,
-      dt = dt, now = state.now, profile = profile, ruleOf = (straight or d and d.emergency) and raceRule(state.ruleOf) or state.ruleOf, lightInfo = state.lightInfo })
+      dt = dt, now = state.now, profile = profile, ruleOf = (straight or d and d.emergency) and raceRule(state.ruleOf) or state.ruleOf, lightInfo = state.lightInfo,
+      geo = state.geo })
 
     if out.broke == 'lane' then tellBroke(car, b, 'lane')
     elseif not car.connId then
@@ -1423,10 +1589,24 @@ local function processCar(state, P, id)
     end
 
     -- path and leader (any vehicle physically on the path, the creep blocker included)
+    car.heading = headingOf(v.vel, v.dir)
     local raw, terminal = rawPath(state, car, v.pos)
     local cruise = state.cfg.cruise and raw[1] and M.updateCruise(car, (raw[1].speedKmh or 50) / 3.6 * (tr.speed or 1)) or nil
     local heading = headingOf(v.vel, v.dir) or (raw[2] and vec.sub(raw[2].pos, raw[1].pos))
-    local leader = findLeader(car, v.pos, heading, raw, vehicles)
+    local ahead = vehicles
+    if car.creep and car.creep.mutual then
+      ahead = {}
+      for _, o in ipairs(vehicles) do if o.id ~= car.creep.blocker then ahead[#ahead + 1] = o end end
+    end
+    local leader = findLeader(car, v.pos, heading, raw, ahead)
+    -- two cars that both stand because of the other: one of them squeezes past
+    local lead = leader and state.cars[leader.o.id]
+    if lead and lead.debug and lead.debug.leader == id and car.speed < M.STUCK_SPEED and lead.speed < M.STUCK_SPEED then
+      car.mutualT = (car.mutualT or 0) + dt
+      if car.mutualT >= M.MUTUAL_S and not car.creep and not lead.creep and (lead.rs.waitingFor ~= nil or idLess(id, leader.o.id)) and not out.waitingFor then
+        car.creep = { blocker = leader.o.id, untilT = state.now + M.CREEP_MAX_S, connId = car.plan and car.plan.connId, from = v.pos, mutual = true }
+      end
+    else car.mutualT = nil end
     local holdD, holdKey
     local function addHold(d, key)
       if d and (not holdD or d < holdD) then holdD, holdKey = d, key end
@@ -1484,10 +1664,23 @@ local function processCar(state, P, id)
       local cap = car.creep and M.CREEP_KMH or d and d.cap or nil
       local zip = zipSpeed(state, car, ctxOthers)
       if zip then cap = math.min(cap or zip, zip) end
+      -- place in the lane; d.aside: at its edge, for somebody in a hurry behind. Moves there bit by bit
+      local side = tr.side or 0
+      if d and d.aside then
+        -- to the outside; in the fast lane of several to the other side: a way opens between the lanes
+        local left, right = network.adjacentLanes(net, car.laneId, car.s)
+        local slow, fast = right, left
+        if net.drivingSide == 'left' then slow, fast = left, right end
+        local out = net.drivingSide == 'left' and 1 or -1
+        if slow and not fast then out = -out end
+        side = math.max(0, lane.width / 2 - M.CAR_HALF_WID - 0.1) * out
+      end
+      local now = car.sideNow or tr.side or 0
+      car.sideNow = now + math.max(-M.ASIDE_V * dt, math.min(M.ASIDE_V * dt, side - now))
       local element = car.connId and ('c' .. car.connId) or ('l' .. car.laneId)
       local sig = table.concat({ element, tostring(plan and plan.connId), tostring(car.nextPlan and car.nextPlan.connId),
         tostring(holdKey), tostring(leaderKey), car.creep and 'creep' or '',
-        cap and not car.creep and math.floor(cap / 4) or '', d and d.swerve and d.swerve.n or '' }, '|')
+        cap and not car.creep and math.floor(cap / 4) or '', math.floor(car.sideNow * 5 + 0.5), d and d.swerve and d.swerve.n or '' }, '|')
       local along = v.vel and v.dir and vec.dot(v.vel, v.dir) or car.speed
       if d and along < -M.ROLLS_BACK then
         if not car.rollsBack then log(state, string.format('car %s rolled backwards at %.1f m/s: stopped', tostring(id), -along)) end
@@ -1517,11 +1710,11 @@ local function processCar(state, P, id)
         -- the way is free, but this driver has not noticed yet
       elseif car.mode ~= 'follow' or sig ~= car.lastSig or car.laneChangeAt == state.now
           or straight and state.now - car.lastSent >= M.RACE_RESEND - 1e-9
-          or state.now - car.lastSent >= math.max(M.RESEND_S, M.RESEND_FRAC * (car.sentT or 0)) - 1e-9 then
+          or state.now - car.lastSent >= (leaderD and M.RESEND_S or math.max(M.RESEND_S, M.RESEND_FRAC * (car.sentT or 0))) - 1e-9 then
         local reason = car.mode ~= 'follow' and (car.mode == 'held' and 'release' or 'new')
           or (sig ~= car.lastSig or car.laneChangeAt == state.now) and 'changed' or 'refresh'
         local pts = M.scriptPath(raw, pathOpts)
-        pts = sideways(pts, tr.side or 0, tr.weave or 0, car.odo or 0)
+        pts = sideways(pts, car.sideNow, tr.weave or 0, car.odo or 0)
         pts = swerve(car, d, lane, tr, pts)
         if not finitePoints(pts) then
           log(state, string.format('car %s: path with a non-finite number skipped', tostring(id)))
@@ -1646,6 +1839,8 @@ function M.tickBegin(state, snapshot, dt, rng)
     end
     ::nextCar::
   end
+
+  bringNear(state, vehicles, reserved, rng, cmds)
 
   -- plans (lane cars)
   ids = sortedKeys(state.cars)

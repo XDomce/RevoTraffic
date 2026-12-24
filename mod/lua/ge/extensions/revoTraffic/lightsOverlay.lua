@@ -120,9 +120,9 @@ local function housingPrims(head, spec, ox, sectionId, isMain, ctx, add, oz)
 end
 
 -- outline of a blue lane sign; o = something with pos and heading, p = its top-centre back
-local function signPrims(o, p, arrow, color, extra, add)
+local function signPrims(o, p, outline, color, extra, add)
   local at, c = { pos = p, heading = o.heading }, {}
-  for i, q in ipairs(lights.signOutline(arrow)) do c[i] = lights.toWorld(at, q[1], 0.02, q[2]) end
+  for i, q in ipairs(outline) do c[i] = lights.toWorld(at, q[1], 0.02, q[2]) end
   for i = 1, #c do
     local l = { kind = 'line', a = c[i], b = c[i % #c + 1], color = color, tag = 'sign' }
     for k, v in pairs(extra) do l[k] = v end
@@ -137,7 +137,7 @@ local function buildHead(net, head, ctx, add)
   if head.sideLeft then housingPrims(head, side, lights.sideX(head), head.id .. ':left', false, ctx, add, lights.sideZ(head)) end
   if head.sideRight then housingPrims(head, side, -lights.sideX(head), head.id .. ':right', false, ctx, add, lights.sideZ(head)) end
   local sp = lights.signPos(head)
-  if sp then signPrims(head, sp, head.sign.arrow, col(ctx.hot and overlay.HIGHLIGHT or M.SIGN), { headId = head.id }, add) end
+  if sp then signPrims(head, sp, lights.signOutline(head.sign.arrow), col(ctx.hot and overlay.HIGHLIGHT or M.SIGN), { headId = head.id }, add) end
   local a = lights.toWorld(head, 0, main.d, -main.h / 2)
   add({ kind = 'line', a = a, b = lights.toWorld(head, 0, main.d + 1.2, -main.h / 2), color = col(M.FACING),
     tag = 'facing', headId = head.id })
@@ -188,7 +188,14 @@ end
 
 local function buildProp(p, ctx, add)
   local c = col(ctx.hot and overlay.HIGHLIGHT or M.PROP)
-  if p.kind == 'sign' then signPrims(p, p.pos, p.arrow, col(ctx.hot and overlay.HIGHLIGHT or M.SIGN), { propId = p.id }, add); return end
+  if p.kind == 'sign' then
+    signPrims(p, p.pos, p.lanes and lights.boardOutline(p) or lights.signOutline(p.arrow),
+      col(ctx.hot and overlay.HIGHLIGHT or M.SIGN), { propId = p.id }, add)
+    for _, t in ipairs(p.lanes and {} or lights.tableParts(p)) do
+      signPrims(p, t.pos, lights.TABLE_OUTLINE, col(ctx.hot and overlay.HIGHLIGHT or M.SIGN), { propId = p.id }, add)
+    end
+    return
+  end
   if p.kind == 'truss' then
     for _, l in ipairs(lights.trussLines(p)) do
       add({ kind = 'line', a = lights.trussPoint(p, l[1], l[2]), b = lights.trussPoint(p, l[3], l[4]),
@@ -340,7 +347,7 @@ function M.build(net, opts)
     local ctx = { hot = sel.kind == 'prop' and sel.id == pid }
     local sig = table.concat({ fmt(p.pos.x), fmt(p.pos.y), fmt(p.pos.z), fmt(p.heading), p.kind, fmt(p.length or 0),
       fmt(p.height or 0), fmt(p.span or 0), fmt(p.foot2 or 0), tostring(p.second), tostring(p.connected),
-      tostring(p.design), fmt(p.arm or 0), tostring(p.arrow),
+      tostring(p.design), fmt(p.arm or 0), tostring(p.arrow), p.lanes and table.concat(p.lanes, ',') or '', p.tables and #p.tables or 0,
       tostring(ctx.hot) }, '|')
     if ctx.hot or near(p.pos) then item('p:' .. pid, sig, function(add) buildProp(p, ctx, add) end) end
   end

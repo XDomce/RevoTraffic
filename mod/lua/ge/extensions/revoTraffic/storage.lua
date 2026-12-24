@@ -45,13 +45,13 @@ function M.exportPlan(net)
     plan[#plan + 1] = { name = M.PREFIX .. id, nodes = nodes,
       fields = fields(road.lanesBack, road.lanesFwd, road.lanesBack == 0) }
   end
-  for _, id in ipairs(sortedKeys(net.connectors)) do
+  for _, id in ipairs(sortedKeys(net.connectors)) do if not net.connectors[id].auto then
     local g = connectors.geometry(net, id)
     local width = network.lane(net, net.connectors[id].toLane).width
     local nodes = {}
     for _, p in ipairs(g.pts) do nodes[#nodes + 1] = node(p, width) end
     plan[#plan + 1] = { name = M.PREFIX .. id, nodes = nodes, fields = fields(0, 1, true) }
-  end
+  end end
   return plan
 end
 

@@ -22,7 +22,9 @@ local network = require('revoTraffic/network')
 local storage = require('revoTraffic/storage')
 local overlay = require('revoTraffic/overlay')
 local core = require('revoTraffic/directorCore')
+local nearTraffic = require('revoTraffic/nearTraffic')
 local lightsRuntime = require('revoTraffic/lightsRuntime')
+local deadEnds = require('revoTraffic/deadEnds')
 
 M.takeOverTraffic = true          -- take over stock traffic on our lanes (user-approved fallback: false)
 M.detachSpawnedFromTraffic = true -- spawned pool cars: gameplay_traffic.removeTraffic(id) so stock traffic leaves them alone
@@ -31,6 +33,7 @@ M.spawnZ = 0.5                    -- m above the lane point when placing a car
 M.showCarState = true             -- with the overlay on: phase text above controlled cars
 M.SPAWN_WAIT = 10                 -- s to wait for gameplay_traffic.spawnTraffic vehicles to appear
 M.staggerFrames = 4               -- a decision tick's cars are decided over this many frames (one snapshot)
+M.STEP_MS = 4                     -- ms of deciding per frame (at least one car); the rest waits for the next frame
 M.MAX_STATE_FAILS = 3             -- consecutive vehicle state read failures before a car is let go
 M.HONK_S = 0.6                    -- s the horn stays on
 M.debug = false                   -- console: log every path / respawn sent (revoTraffic_director.debug = true)
@@ -38,6 +41,8 @@ M.debug = false                   -- console: log every path / respawn sent (rev
 local S = {
   enabled = false, state = nil, net = nil, level = nil, acc = 0,
   overlayOn = false, draw = { key = nil, prims = {}, items = {} },
+  traffic = nil,    -- the settings of getTraffic
+  fps = nil, fill = nil, -- smoothed frame rate; { t, low, best, text } while filling
   pending = nil,    -- { spots = {...}, before = {id=true}, t = 0 }
   behaviour = nil,  -- add-on hooks (setBehaviour)
   gas = {},         -- vehicle id -> s until full throttle is sent again
@@ -168,6 +173,21 @@ function E.teleport(veh, pos, dir)
   veh:setPositionRotation(pos.x, pos.y, pos.z + M.spawnZ, r.x, r.y, r.z, r.w)
 end
 function E.spawnPool(n) gameplay_traffic.spawnTraffic(n) end
+-- the game's light traffic model (few parts, little detail): its configs, asked once
+M.SIMPLE = 'simple_traffic'
+local simpleConfigs
+function E.simpleCar()
+  if not simpleConfigs then
+    simpleConfigs = {}
+    pcall(function()
+      for k, c in pairs(core_vehicles.getModel(M.SIMPLE).configs) do
+        simpleConfigs[#simpleConfigs + 1] = 'vehicles/' .. M.SIMPLE .. '/' .. (type(c) == 'table' and c.key or k) .. '.pc'
+      end
+    end)
+  end
+  if #simpleConfigs == 0 then return nil end
+  return M.SIMPLE, simpleConfigs[math.random(#simpleConfigs)]
+end
 function E.detach(id) gameplay_traffic.removeTraffic(id) end
 function E.spawnVehicle(pos, dir, model, config)
   local veh = core_vehicles.spawnNewVehicle(model or M.fallbackModel, {
@@ -189,15 +209,40 @@ function E.policeCar()
     end
   end)
   end
+  if M.policeCars and #M.policeCars > 0 then local c = M.policeCars[math.random(#M.policeCars)]; return c.model, c.config end
   local c = found[math.random(math.max(1, #found))] or { M.policeModel, M.policeConfig }
   return c[1], c[2]
 end
+-- list = { { model, config }, ... } to choose from instead of the game's; empty or nil = the game's
+function M.setPoliceCars(list) M.policeCars = list end
 M.POLICE_MODELS = { fullsize = true, etk800 = true, sunburst2 = true, sunburst = true, bastion = true, midsize = true, vivace = true, roamer = true }
 function E.cameraPos()
   local p
   if getCameraPosition then p = getCameraPosition()
   elseif core_camera and core_camera.getPosition then p = core_camera.getPosition() end
   return T(p)
+end
+-- the ground and what stands on it, for the ways on from lanes that just end
+function E.world()
+  if not (castRayStatic and vec3) then return {} end
+  local function hit(x, y, z, dx, dy, dz, max)
+    local d = castRayStatic(vec3(x, y, z), vec3(dx, dy, dz), max)
+    return type(d) == 'number' and d < max - 0.01 and d or nil
+  end
+  return {
+    ground = function(x, y, z)
+      local d = hit(x, y, z + 1.5, 0, 0, -1, 4)
+      return d and z + 1.5 - d
+    end,
+    free = function(a, b)
+      local d = math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2 + (b.z - a.z) ^ 2)
+      return d < 0.01 or not hit(a.x, a.y, a.z, (b.x - a.x) / d, (b.y - a.y) / d, (b.z - a.z) / d, d)
+    end,
+  }
+end
+function E.cameraDir()
+  local ok, f = pcall(function() return core_camera.getForward() end)
+  return ok and T(f) or nil
 end
 -- ================================================================ end of engine API
 
@@ -233,6 +278,41 @@ M.LIVE_START = 'do local p=obj:getPosition() local bi,bf,bd=nil,0,math.huge '
   .. 'if #Q>=2 then P=Q end end end'
 
 -- ---------------------------------------------------------------- network / state
+-- ---------------------------------------------------------------- settings
+M.SETTINGS = 'settings/revoTraffic.json'
+local DEFAULTS = { near = false, radius = 250, target = 30, minFps = 35, simple = false }
+local RANGE = { radius = { 100, 600 }, target = { 1, 100 }, minFps = { 15, 120 } }
+local function merge(into, from)
+  for k, d in pairs(DEFAULTS) do
+    local v = from[k]
+    if type(v) == type(d) and v == v then
+      if RANGE[k] then v = math.max(RANGE[k][1], math.min(RANGE[k][2], v)) end
+      into[k] = v
+    end
+  end
+  return into
+end
+-- { near = cars that get far away come back near the camera, radius (m), target (cars), minFps, simple = light car models }
+function M.getTraffic()
+  if not S.traffic then
+    S.traffic = merge({}, DEFAULTS)
+    local ok, data = pcall(function() return jsonReadFile(M.SETTINGS) end)
+    if ok and type(data) == 'table' then merge(S.traffic, data) end
+  end
+  return S.traffic
+end
+function M.setTraffic(fields)
+  merge(M.getTraffic(), fields or {})
+  if jsonWriteFile then try('settings', jsonWriteFile, M.SETTINGS, S.traffic, true) end
+end
+
+local function applyTraffic(st)
+  local t = M.getTraffic()
+  st.cfg.near = t.near and { radius = t.radius } or nil
+  local pos = try('camera', E.cameraPos)
+  st.focus = pos and { pos = pos, dir = E.cameraDir() } or nil
+end
+
 local function freshState(net)
   local st = core.newState(net, { takeOverTraffic = M.takeOverTraffic })
   st.cfg.behaviour = S.behaviour
@@ -254,6 +334,10 @@ local function loadNetwork()
   net = net or network.new()
   S.net = net
   try('lights build', lightsRuntime.build, net)
+  local n, none = try('dead ends', deadEnds.connect, net, E.world())
+  if n and n + none > 0 then
+    say('I', string.format('lanes that just end: cars drive on from %d of them; %d road ends have no way to another lane', n, none))
+  end
   S.state = try('director state', freshState, net)
   if S.state then say('I', string.format('network for %s: %d roads', lvl, (function()
     local n = 0
@@ -386,6 +470,22 @@ end
 
 local function dist2(a, b) local dx, dy = a.x - b.x, a.y - b.y; return math.sqrt(dx * dx + dy * dy) end
 
+-- n places for cars: near the camera while that is switched on, anywhere else for what does not fit there
+local function pickSpots(vehicles, n, reserved)
+  applyTraffic(S.state)
+  local out, taken = {}, {}
+  for _, p in ipairs(reserved) do taken[#taken + 1] = p end
+  while #out < n do
+    local spot = core.pickNear(S.state, vehicles, math.random, taken)
+    if not spot then break end
+    out[#out + 1], taken[#taken + 1] = spot, spot.pos
+  end
+  if #out < n then
+    for _, sp in ipairs(core.pickSpawns(S.state, vehicles, n - #out, math.random, false, taken)) do out[#out + 1] = sp end
+  end
+  return out
+end
+
 -- one placement snapshot per frame, plus the spots filled since it was taken
 local function placeSnap()
   if S.placeFrame ~= S.frame or not S.placeSnap then
@@ -402,10 +502,10 @@ local function freshSpot(spot, exceptId, otherSpots)
   local reserved = {}
   for _, sp in ipairs(otherSpots or {}) do reserved[#reserved + 1] = sp.pos end
   for _, q in ipairs(placed) do reserved[#reserved + 1] = q end
-  local ok = true
-  for _, v in ipairs(vehicles) do if dist2(v.pos, spot.pos) < core.SPAWN_GAP then ok = false end end
-  for _, p in ipairs(reserved) do if dist2(p, spot.pos) < core.SPAWN_GAP then ok = false end end
-  if not ok then spot = core.pickSpawns(S.state, vehicles, 1, math.random, false, reserved)[1] end
+  local ok, gap = true, S.state.cfg.near and nearTraffic.GAP or core.SPAWN_GAP
+  for _, v in ipairs(vehicles) do if dist2(v.pos, spot.pos) < gap then ok = false end end
+  for _, p in ipairs(reserved) do if dist2(p, spot.pos) < gap then ok = false end end
+  if not ok then spot = pickSpots(vehicles, 1, reserved)[1] end
   if spot then placed[#placed + 1] = spot.pos end
   return spot
 end
@@ -416,12 +516,12 @@ local function placeSpawned(veh, spot, origin)
   core.addCar(S.state, id, origin or 'spawned', spot.laneId, spot.s)
 end
 
-local function spawnFallback(spots)
+local function spawnFallback(spots, simple)
   for i, spot0 in ipairs(spots) do
     local rest = {}
     for j = i + 1, #spots do rest[#rest + 1] = spots[j] end
     local spot = freshSpot(spot0, nil, rest)
-    local veh = spot and try('core_vehicles.spawnNewVehicle', E.spawnVehicle, spot.pos, spot.dir)
+    local veh = spot and try('core_vehicles.spawnNewVehicle', E.spawnVehicle, spot.pos, spot.dir, unpack(simple and { E.simpleCar() } or {}))
     if veh then core.addCar(S.state, veh:getID(), 'spawned', spot.laneId, spot.s) end
   end
 end
@@ -463,9 +563,13 @@ function M.spawnCars(n)
   local snap = snapshot(false)
   local reserved = {}
   if S.pending then for _, sp in ipairs(S.pending.spots) do reserved[#reserved + 1] = sp.pos end end
-  local spots = core.pickSpawns(S.state, snap.vehicles, n, math.random, false, reserved)
+  local spots = pickSpots(snap.vehicles, n, reserved)
   if #spots == 0 then say('W', 'spawnCars: no free lane position 30 m from other cars'); return 0 end
   if #spots < n then say('W', string.format('spawnCars: only %d free positions for %d cars', #spots, n)) end
+  if M.getTraffic().simple then
+    if E.simpleCar() then S.note = nil; spawnFallback(spots, true); return #spots end
+    S.note = 'This game has no simple cars: normal ones are used.'
+  else S.note = nil end
   local poolOk = gameplay_traffic and type(gameplay_traffic.spawnTraffic) == 'function'
   if poolOk then
     local before = trafficSet()
@@ -481,6 +585,55 @@ function M.spawnCars(n)
   end
   spawnFallback(spots)
   return #spots
+end
+
+-- ---------------------------------------------------------------- filling the roads
+-- Cars come one at a time until there are enough or the frame rate gets too low; while it stays low some go again.
+M.FILL_S, M.LOW_S = 2, 5     -- s between two cars / of a low frame rate before one goes
+M.FILL_KEEP = 10             -- cars that always stay
+function M.fill(on)
+  S.fill = on and { t = 0, low = 0, best = 0 } or nil
+  if on and not S.enabled then M.setEnabled(true) end
+end
+
+local function ownCars()
+  local n, near = 0, 0
+  local cam = S.state and S.state.focus
+  for _, c in pairs(S.state and S.state.cars or {}) do
+    n = n + 1
+    if cam and c.lastPos and dist2(c.lastPos, cam.pos) <= M.getTraffic().radius then near = near + 1 end
+  end
+  return n, near
+end
+
+function M.fillStatus()
+  local n, near = ownCars()
+  return { count = n, near = near, fps = S.fps, text = S.fill and S.fill.text, active = S.fill ~= nil, note = S.note }
+end
+
+local function updateFill(dtReal)
+  local dt = math.min(tonumber(dtReal) or 0, 0.25) -- one long frame (a car being loaded) is no low frame rate
+  if dt <= 0 then return end
+  S.frameT = S.frameT and S.frameT + (dt - S.frameT) * math.min(1, dt / 1.5) or dt
+  S.fps = 1 / S.frameT
+  local f, t = S.fill, M.getTraffic()
+  if not f then return end
+  local n = ownCars()
+  f.t, f.best = f.t + dt, math.max(f.best, n)
+  f.low = S.fps < t.minFps and f.low + dt or 0
+  if f.low >= M.LOW_S then
+    f.low, f.stopped = 0, true
+    f.text = string.format('stopped: %.0f fps is under your %d', S.fps, t.minFps)
+    local id = n > math.max(M.FILL_KEEP, math.ceil(f.best / 2)) and core.farCar(S.state, 100)
+    if id then M.removeCar(id) end
+  elseif not f.stopped and n >= t.target then f.text = 'full'
+  elseif not f.stopped then
+    f.text = 'filling'
+    if f.t >= M.FILL_S and not S.pending and S.fps >= t.minFps then
+      f.t = 0
+      if M.spawnCars(1) == 0 then f.text = 'no free place on the roads right now' end
+    end
+  end
 end
 
 -- a police car starts somewhere on our lanes and belongs to us; the add-on's directive.goal takes it to pos.
@@ -510,7 +663,7 @@ end
 function M.moveAway(id)
   local car, veh = S.state and S.state.cars[id], E.obj(id)
   if not car or not veh then return end
-  local spot = core.pickSpawns(S.state, snapshot(false).vehicles, 1, math.random, false, {})[1]
+  local spot = pickSpots(snapshot(false).vehicles, 1, {})[1]
   if not spot then return end
   try('teleport', E.teleport, veh, spot.pos, spot.dir)
   try('repair', E.vehLua, veh, guarded(id, 'obj:requestReset(RESET_PHYSICS)'))
@@ -675,7 +828,7 @@ function M.onExtensionLoaded()
 end
 
 function M.onClientStartMission()
-  S.pending = nil
+  S.pending, S.fill = nil, nil
   local hasRoads = loadNetwork()
   S.enabled = false
   if hasRoads then exportRoads(); M.setEnabled(true) end
@@ -725,6 +878,7 @@ local function decide()
     -- pending spawn spots are reserved for respawns too
     st.extraReserved = {}
     if S.pending then for _, sp in ipairs(S.pending.spots) do st.extraReserved[#st.extraReserved + 1] = sp.pos end end
+    applyTraffic(st)
     if S.lightRules then core.setEffectiveRules(st, S.lightRules, S.lightInfo) end
     local snap = snapshot(true)
     for _, v in ipairs(snap.vehicles) do if v.busy and st.cars[v.id] then try('back to the chase', E.rejoin, v.id) end end
@@ -733,8 +887,12 @@ local function decide()
   end
   if st.pass then
     local n = #st.pass.ids
-    local more = core.tickStep(st, math.max(1, math.ceil(n / math.max(1, M.staggerFrames))))
-    for _, c in ipairs(more) do cmds[#cmds + 1] = c end
+    local frames = math.max(1, M.staggerFrames) * (n > 20 and 2 or 1)
+    local t0 = os.clock()
+    for _ = 1, math.max(1, math.ceil(n / frames)) do
+      for _, c in ipairs((core.tickStep(st, 1))) do cmds[#cmds + 1] = c end
+      if not st.pass or (os.clock() - t0) * 1000 > M.STEP_MS then break end
+    end
   end
   return cmds
 end
@@ -760,6 +918,7 @@ local function update(dtReal, dtSim)
     end
   end
   try('spawn', updatePending, dt)
+  try('fill', updateFill, dtReal)
   S.acc = S.acc + dt
   local ok, cmds = pcall(decide)
   if not ok then failSafe(cmds); return end

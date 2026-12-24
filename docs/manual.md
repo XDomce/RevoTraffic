@@ -47,6 +47,10 @@ copy hides the new one. Put `RevoTraffic.zip` unopened into `<user folder>/mods/
 - **Join roads**: click near the end of one road, then near the end of another; they become one road with the first one's
   name, direction and width. Side roads, added lanes and speeds stay where they were. If one has more lanes, those
   become added lanes on that part. A one-way and a two-way road can't be joined. There is no undo, so save a copy first if unsure.
+- **Where road ends meet**: two ends that touch (1 m or less apart, or their lanes are) let traffic drive straight on, without giving way; a lane
+  too many merges and gives way. Ends that are near but do not touch are not connected. The highlight while you drag shows when they touch. With three
+  or more road ends at one point it is a junction with the usual rules, and a rule you pick for a road end always counts. Use **Connect lanes** to
+  connect anything by hand. **Update road ends** (Roads tab) applies this to a map made with an older version.
 - **Edit points** tool: click a road to add a point there and drag it into place; drag any point to move it; Delete removes the selected point.
 - **Extend from start / Extend from end** (road panel, or **Extend from this end** with an end point selected): click new points, then **Finish drawing**. Connectors, added lanes and speed sections along the road stay where they were; the new end connects to roads it meets.
 - Road settings: lanes, width, speed, end/start rules, reverse, closed (roundabout), no-lane-change range.
@@ -132,10 +136,25 @@ arms into one beam. **Line up on the truss** also works on a single bent pole.
 **Place truss/pole/sign → Priority sign**: click at the foot of a pole and it hangs on the pole's front; click elsewhere and it stands free.
 Move it with the buttons or drag it; switch between *Priority road* and *Yield*. They are looks only: the cars follow the Priority tab.
 
+**Main road tables** (the white plate that shows where the main road goes): select the sign, press **+ Main road table**, choose how the main
+road runs (thick line) and press **Rotate** for each quarter turn clockwise. Add as many as you like; **Delete table** removes one.
+
 ### Blue lane signs
 - On a light: **Blue lane sign → Show the blue lane sign**, choose the arrow (it starts at the left of the light), and move it Left / Right / Out / In / Up / Down. It moves with the light.
 - Trusses, poles and signs follow the ground when you drag them (Shift = only the height). Lost one? Select it in the list, then **Put on the ground** or **Bring here**.
 - On its own: **Place truss/pole/sign → Blue lane sign**.
+
+### Lane signs made from your connectors
+1. Connect the lanes first (Roads tab): the arrows come from the connectors.
+2. Lights tab → **Suggest lane signs**, then click the road before the junction, where the sign should stand. One board for all lanes of that
+   direction appears at the roadside, facing the traffic. Ctrl+click a road beside it to add its lanes to the same board.
+3. **Show it as**: *Board on a post*, *Board over the road* or *A sign over each lane*. The last two hang on a truss or bent pole that is already
+   there (within 15 m), else a bent pole is put up. Switching replaces what the tool made, never your own trusses. Clicking the same road again moves the sign.
+- Connectors under 5 % are left out: they are for rare rule breakers, not for a sign. A U-turn counts as a turn to its side.
+- Change the arrow of any lane in the panel. A lane without a connector gets *Straight* and the window says so.
+- If you change the connectors later, a light warning names the sign; **Match the lanes** corrects it. Signs whose arrows you chose yourself are left alone.
+- A lane that starts here: choose **New lane left / right** for the lane it splits from. It adds the second arrow itself, so do not add that lane too.
+- By hand: **Place truss/pole/sign → Lane board**, then **+ Lane / - Lane** and an arrow for each lane.
 
 ### Night rules
 - The night schedule (default 23:00–05:00 game time) and the `Flashing amber` / `Off` modes turn the lights
@@ -156,6 +175,16 @@ values it names; everything stays editable.
 - Opening the World Editor starts the director too, and puts back the invisible AI roads, which are not part of the level file.
 - Speed limits are a target: each car drifts a little under and over the limit, rolling off the gas above it instead of braking.
 - Spawn cars from the editor window ("Spawn cars").
+- **More traffic near you** (Roads tab):
+  - **Keep traffic near me**: a car that is far away and out of sight starts again on a road within the chosen distance, mostly driving
+    towards you. Roundabouts and the roads into and out of them come first. Ahead of the camera cars appear at least 150 m away, elsewhere
+    60 m (less when the distance is set small). Racers, wrecks and police on their way are left alone, and so are cars of the game's own traffic.
+  - **Lanes that just end** (no connector): cars drive on by themselves to the nearest lane, at most 80 m away: they turn round onto the other side
+    of the road, or go over to another road and give way there. Worked out when the level loads and after *Save*; walls, holes and steep ground are
+    avoided. Only where there is no way does a car start again elsewhere. To decide it yourself, add a connector.
+  - **Fill**: adds one car every 2 s up to **Cars**, and stops when the frame rate drops under **Stop under (fps)**. If it stays too low, cars
+    you do not see are removed again, down to half. Press **Fill** again to try for more. Each new car can cause a short hitch while it loads.
+  - **Simple cars (lighter)**: new cars use the game's own low-detail traffic model. Cars that are already there stay as they are.
 - Stock traffic on these roads is taken over automatically.
 - Your car always counts in the rules. A parked player inside a junction blocks AI; after 20 s, AI creeps past.
 - Turning the director off (`revoTraffic_director.setEnabled(false)`) hands cars back to normal traffic.

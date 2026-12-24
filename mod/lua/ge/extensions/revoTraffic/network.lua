@@ -78,11 +78,12 @@ end
 local function entry(net, road)
   local c = cache[net]
   if not c then c = {}; cache[net] = c end
-  local sig = table.concat({ net.drivingSide, road.lanesFwd, road.lanesBack, road.laneWidth,
-    tostring(road.closed), #road.points, #road.extraLanes }, '|')
   local e = c[road.id]
-  if e and e.sig == sig then return e end
-  e = { sig = sig, base = spline.sample(road.points, road.closed, STEP), lanes = {} }
+  -- compared field by field: this runs thousands of times a second
+  if e and e.side == net.drivingSide and e.fwd == road.lanesFwd and e.back == road.lanesBack and e.width == road.laneWidth
+    and e.closed == road.closed and e.points == #road.points and e.extras == #road.extraLanes then return e end
+  e = { side = net.drivingSide, fwd = road.lanesFwd, back = road.lanesBack, width = road.laneWidth, closed = road.closed,
+    points = #road.points, extras = #road.extraLanes, base = spline.sample(road.points, road.closed, STEP), lanes = {} }
   c[road.id] = e
   return e
 end

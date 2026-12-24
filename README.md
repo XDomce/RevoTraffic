@@ -22,6 +22,9 @@ Versatility. The aim is one tool for every kind of junction and traffic situatio
 - Traffic lights with timing, car detection, arrows and a night mode
 - Presets for Lithuania, Germany, USA and UK (only the Lithuanian one is tested)
 - Poles, trusses and lane signs to hang the lights on
+- Lane signs and main road signs made to match your junction
+- Lanes that just end: cars find their way to the nearest lane by themselves
+- Keep traffic near you, or fill the map with cars up to a frame rate you choose
 - Undo / redo and autosave
 
 ## Made with AI

@@ -110,7 +110,7 @@ function M.removeHead(net, id)
 end
 
 -- ---------- signs ----------
-M.SIGN_ARROWS = { 'left', 'straight', 'right', 'straightLeft', 'straightRight' }
+M.SIGN_ARROWS = { 'left', 'straight', 'right', 'straightLeft', 'straightRight', 'leftRight', 'allWays' }
 M.SIGN_SIZE = 0.7 -- blue lane signs (square); sizes as in tools/gen_lights.py
 local OUTLINES = { -- corners (local x, z) below the top-centre
   priority = { { 0, 0 }, { 0.425, -0.425 }, { 0, -0.85 }, { -0.425, -0.425 } },
@@ -118,6 +118,63 @@ local OUTLINES = { -- corners (local x, z) below the top-centre
 }
 local LANE_OUTLINE = { { -0.35, 0 }, { 0.35, 0 }, { 0.35, -0.7 }, { -0.35, -0.7 } }
 function M.signOutline(arrow) return OUTLINES[arrow] or LANE_OUTLINE end
+
+-- Wide lane board: a sign prop with lanes = { arrow of each lane, from the driver's left }; post = m from
+-- the ground to its lower edge when it stands on its own post. Sizes as in tools/gen_lights.py
+M.BOARD_H, M.BOARD_LANE, M.BOARD_DIV, M.BOARD_CAP = 1.0, 0.65, 0.05, 0.04
+M.BOARD_POST = 2.2
+M.POLE_R, M.POLE_LEN = 0.057, 4 -- of the rt_pole model
+-- 'newLeft' / 'newRight' = a lane that starts here beside this one: its panel is two lanes wide
+local function isNew(arrow) return arrow == 'newLeft' or arrow == 'newRight' end
+local function panelWidth(arrow) return isNew(arrow) and 2 * M.BOARD_LANE + M.BOARD_DIV or M.BOARD_LANE end
+M.isNewLane = isNew
+-- of a number of plain lanes, or of a board's lanes
+function M.boardWidth(lanes)
+  if type(lanes) == 'number' then return lanes * M.BOARD_LANE + (lanes - 1) * M.BOARD_DIV + 2 * M.BOARD_CAP end
+  local w = (#lanes - 1) * M.BOARD_DIV + 2 * M.BOARD_CAP
+  for _, a in ipairs(lanes) do w = w + panelWidth(a) end
+  return w
+end
+
+-- main road tables: p.tables = { { road = one of ROADS, turn = quarter turns clockwise } ... } below a priority or yield sign
+M.TABLE_SIZE, M.TABLE_GAP = 0.6, 0.02
+M.ROADS = { 'turn', 'straight', 'sideAhead', 'sideRight', 'sideLeft' }
+local TABLE_OUTLINE = { { -0.3, 0 }, { 0.3, 0 }, { 0.3, -0.6 }, { -0.3, -0.6 } }
+M.TABLE_OUTLINE = TABLE_OUTLINE
+function M.tableParts(p)
+  local out, low = {}, 0
+  for _, q in ipairs(M.signOutline(p.arrow)) do low = math.min(low, q[2]) end
+  for i, t in ipairs(p.tables or {}) do
+    local z = low - M.TABLE_GAP - (i - 1) * (M.TABLE_SIZE + M.TABLE_GAP)
+    out[i] = { shape = 'rt_table_' .. t.road .. '_' .. ('abcd'):sub(t.turn % 4 + 1, t.turn % 4 + 1), pos = M.toWorld(p, 0, 0, z) }
+  end
+  return out
+end
+
+function M.boardOutline(p)
+  local w = M.boardWidth(p.lanes) / 2
+  return { { -w, 0 }, { w, 0 }, { w, -M.BOARD_H }, { -w, -M.BOARD_H } }
+end
+
+-- the pieces of a board: { { shape, pos, k = length scale of a post } ... }
+function M.boardParts(p)
+  local out, w, divider = {}, M.boardWidth(p.lanes), 'rt_board_divider'
+  for _, a in ipairs(p.lanes) do if isNew(a) then divider = 'rt_board_dividerTop' end end
+  local function part(shape, x, y, z, k) out[#out + 1] = { shape = shape, pos = M.toWorld(p, x, y, z), k = k } end
+  part('rt_board_capLeft', w / 2 - M.BOARD_CAP / 2, 0, 0)
+  part('rt_board_capRight', -w / 2 + M.BOARD_CAP / 2, 0, 0)
+  local x = w / 2 - M.BOARD_CAP
+  for i, arrow in ipairs(p.lanes) do
+    if i > 1 then part(divider, x - M.BOARD_DIV / 2, 0, 0); x = x - M.BOARD_DIV end
+    part('rt_board_' .. arrow, x - panelWidth(arrow) / 2, 0, 0); x = x - panelWidth(arrow)
+  end
+  if p.post then
+    for _, at in ipairs(#p.lanes > 2 and { -w / 3, w / 3 } or { 0 }) do
+      part('rt_pole', at, -M.POLE_R - 0.002, -M.BOARD_H - p.post, (p.post + 0.9 * M.BOARD_H) / M.POLE_LEN)
+    end
+  end
+  return out
+end
 
 -- blue lane sign of a head: head.sign = { on, arrow, x, y, z, side }: x, y, z = m from its usual place,
 -- in the head's own frame (+x = the driver's left, +y = out towards the traffic). The usual place is at
@@ -149,7 +206,7 @@ function M.signPos(head)
 end
 
 -- ---------- props ----------
--- kinds: pole, arm, gantry (length); sign (arrow = a lane sign's arrow, 'priority' or 'yield';
+-- kinds: pole, arm, gantry (length); sign (arrow = a lane sign's arrow, 'priority' or 'yield', or lanes = a board;
 -- pos = top-centre back, faces like a head);
 -- truss: post 1 at pos, height above it; second = true: post 2 stands `span` m along the heading
 -- (local +x) with its foot foot2 m higher / lower; connected = true: a beam joins the tops.

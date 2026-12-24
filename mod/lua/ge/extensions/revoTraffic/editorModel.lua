@@ -274,9 +274,25 @@ local function endTangent(l) return spline.tangentAt(l.poly, l.poly.length - 1e-
 local function tangentAtS(l, s) return spline.tangentAt(l.poly, math.min(s, l.poly.length - 1e-6)) end
 
 -- Roads meeting at P (an end point of roadId). The one distance test used by snapping AND the snap
--- highlight: another road's end control point within snapDist of P ('start'/'end'); otherwise its
+-- highlight: another road's end touching P ('start'/'end'; an end that is near but does not touch
+-- counts for nothing); otherwise its
 -- centerline within snapDist of P ('pass': T-junction or ring).
-local function junction(model, roadId, P)
+M.TOUCH = 1.0 -- m between two road ends, or between a lane's end and the next one's start, that still count as touching
+local function touching(net, idA, endA, idB, endB)
+  local d = distXY(endPoint(net.roads[idA], endA), endPoint(net.roads[idB], endB))
+  if d <= M.TOUCH then return true end
+  local aa, ad = lanesAt(net, idA, endA)
+  local ba, bd = lanesAt(net, idB, endB)
+  for _, p in ipairs({ { aa, bd }, { ba, ad } }) do
+    for _, x in ipairs(p[1]) do for _, y in ipairs(p[2]) do
+      if distXY(laneEnd(x), y.poly.pts[1]) <= M.TOUCH then return true end
+    end end
+  end
+  return false
+end
+
+local function junction(model, roadId, whichEnd)
+  local P = endPoint(model.net.roads[roadId], whichEnd)
   local out = {}
   for _, rid in ipairs(sortedKeys(model.net.roads)) do
     local x = model.net.roads[rid]
@@ -284,10 +300,12 @@ local function junction(model, roadId, P)
       local matched = false
       if not x.closed then
         if distXY(x.points[1], P) <= model.snapDist then
-          out[#out + 1] = { roadId = rid, how = 'start', point = x.points[1] }; matched = true
+          matched = true
+          if touching(model.net, roadId, whichEnd, rid, 'start') then out[#out + 1] = { roadId = rid, how = 'start', point = x.points[1] } end
         end
         if distXY(x.points[#x.points], P) <= model.snapDist then
-          out[#out + 1] = { roadId = rid, how = 'end', point = x.points[#x.points] }; matched = true
+          matched = true
+          if touching(model.net, roadId, whichEnd, rid, 'end') then out[#out + 1] = { roadId = rid, how = 'end', point = x.points[#x.points] } end
         end
       end
       if not matched then
@@ -312,7 +330,8 @@ local function wantKey(from, fromS, to) return from .. '|' .. to .. '|' .. ((fro
 
 -- Lane ENDS -> lane STARTS, paired innermost-first; extra targets fan out from the last arriving
 -- lane, extra arriving lanes merge into the last target. U-turns (opposing directions) are skipped.
-local function pairEnds(want, arr, dep, rule)
+-- through: the only two roads here, one goes on into the other: nobody gives way, but a lane too many does
+local function pairEnds(want, arr, dep, rule, through)
   if #arr == 0 or #dep == 0 then return end
   if vec.dot(endTangent(arr[1]), spline.tangentAt(dep[1].poly, 0)) < -0.5 then return end
   local nA, nD = #arr, #dep
@@ -320,7 +339,13 @@ local function pairEnds(want, arr, dep, rule)
   for i = 1, math.min(nA, nD) do list[#list + 1] = { i, i } end
   for j = nA + 1, nD do list[#list + 1] = { nA, j } end
   for i = nD + 1, nA do list[#list + 1] = { i, nD } end
-  for _, pr in ipairs(list) do want[#want + 1] = { arr[pr[1]].id, nil, dep[pr[2]].id, 0, rule } end
+  for _, pr in ipairs(list) do
+    local on = through and pr[1] <= nD
+    local a, t = arr[pr[1]], dep[pr[2]]
+    -- the roads overlap a little: go on from where we are, not back to the start of the next lane
+    local s = through and math.min(M.TOUCH - 0.01, (closestXY(t.poly, laneEnd(a)))) or 0
+    want[#want + 1] = { a.id, nil, t.id, s, rule or (on and 'rightOfWay' or 'yield'), on }
+  end
 end
 
 local function nearestLane(group, p)
@@ -396,14 +421,17 @@ local function snapEnd(model, roadId, e)
   local want = {}
   local arr, dep = lanesAt(net, roadId, e)
   local sig = { ids(arr), ids(dep) }
-  for _, x in ipairs(junction(model, roadId, endPoint(road, e))) do
+  local meets = junction(model, roadId, e)
+  for _, x in ipairs(meets) do
     if x.how == 'pass' then
       connectPassing(model, want, arr, dep, endRuleOf(net, roadId, e), x)
       sig[#sig + 1] = x.roadId .. ':pass:' .. ids(regular(net, x.roadId, 'fwd')) .. ';' .. ids(regular(net, x.roadId, 'back'))
     else
       local xa, xd = lanesAt(net, x.roadId, x.how)
-      pairEnds(want, arr, xd, endRuleOf(net, roadId, e))
-      pairEnds(want, xa, dep, endRuleOf(net, x.roadId, x.how))
+      -- a rule chosen for the end counts, else straight on
+      pairEnds(want, arr, xd, (e == 'end' and road.endRule or e == 'start' and road.startRule) or nil, #meets == 1)
+      local xr = net.roads[x.roadId]
+      pairEnds(want, xa, dep, (x.how == 'end' and xr.endRule or x.how == 'start' and xr.startRule) or nil, #meets == 1)
       sig[#sig + 1] = x.roadId .. ':' .. x.how .. ':' .. ids(xa) .. ';' .. ids(xd)
     end
   end
@@ -431,10 +459,16 @@ local function snapEnd(model, roadId, e)
       if rewire and not sup[k] then
         local id = connectors.add(net, w[1], w[2], w[3], w[4], w[5])
         net.connectors[id].joinAuto = true
+        net.connectors[id].through = w[6] or nil
         have[k] = net.connectors[id]
       end
     elseif c.joinAuto and not c.manual then
       connectors.slideJoin(net, c.id, w[4])
+      if (c.through or nil) ~= (w[6] or nil) then -- a third road came or went; a map from before roads could just go on
+        local was = c.through and 'rightOfWay' or 'yield'
+        c.through = w[6] or nil
+        if c.rule == was and not c.ruleOverride then c.rule = w[5] end
+      end
       if w[2] ~= nil then c.fromS = w[2] end
     end
   end
@@ -457,6 +491,18 @@ function M.snapEnds(model, roadId, whichEnd)
   else
     for _, e in ipairs(whichEnd and { whichEnd } or { 'start', 'end' }) do snapEnd(model, roadId, e) end
   end
+  M.touch(model)
+end
+
+-- every road end of the map by today's rules: near ends apart, touching ends straight on. Connectors made by hand stay.
+function M.updateEnds(model)
+  local before = 0
+  for _ in pairs(model.net.connectors) do before = before + 1 end
+  model.endSig = {}
+  for _, rid in ipairs(sortedKeys(model.net.roads)) do M.snapEnds(model, rid) end
+  local now, on = 0, 0
+  for _, c in pairs(model.net.connectors) do now = now + 1; if c.through then on = on + 1 end end
+  model.status = string.format('Road ends updated: %d joints straight on, connectors %d -> %d', on, before, now)
   M.touch(model)
 end
 
@@ -497,7 +543,7 @@ end
 
 -- where the snap highlight goes for a dragged road end (same test as snapEnds), or nil
 local function snapTarget(model, roadId, whichEnd)
-  local J = junction(model, roadId, endPoint(model.net.roads[roadId], whichEnd))
+  local J = junction(model, roadId, whichEnd)
   return J[1] and J[1].point or nil
 end
 

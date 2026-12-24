@@ -27,25 +27,31 @@ local TOOL_LABELS = { draw = 'Draw road', select = 'Select', reshape = 'Edit poi
   connect = 'Connect lanes', joinRoads = 'Join roads' }
 local RULES = { { 'yield', 'Yield' }, { 'stop', 'Stop' }, { 'rightOfWay', 'Right of way' },
   { 'equal', 'Equal junction' }, { nil, 'None' } } -- equal junction = lygiaverte sankryza (right-hand rule)
-local LIGHT_TOOL_LABELS = { placeHead = 'Place light', placeProp = 'Place truss/pole/sign', selectLight = 'Select',
+local LIGHT_TOOL_LABELS = { placeHead = 'Place light', placeProp = 'Place truss/pole/sign', suggestSigns = 'Suggest lane signs', selectLight = 'Select',
   link = 'Link', unlink = 'Unlink' }
 local HEAD_KINDS = { { 'vehicle', 'Vehicle' }, { 'pedestrian', 'Pedestrian' }, { 'bicycle', 'Bicycle' },
   { 'arrowOnly', 'Arrow only' } }
 local LENS_SYMBOLS = { { 'plain', 'Plain' }, { 'left', 'Left' }, { 'straight', 'Straight' }, { 'right', 'Right' },
   { 'straightLeft', 'Straight+left' }, { 'straightRight', 'Straight+right' } }
 local LENS_NAMES = { 'Red', 'Amber', 'Green' }
-local PROP_KINDS = { { 'truss', 'Truss' }, { 'bentPole', 'Bent pole' }, { 'sign', 'Blue lane sign' }, { 'prioritySign', 'Priority sign' },
+local PROP_KINDS = { { 'truss', 'Truss' }, { 'bentPole', 'Bent pole' }, { 'sign', 'Blue lane sign' }, { 'laneBoard', 'Lane board' }, { 'prioritySign', 'Priority sign' },
   { 'pole', 'Pole' }, { 'arm', 'Arm' }, { 'gantry', 'Gantry' } }
 local PROP_NAMES = {}
 for _, k in ipairs(PROP_KINDS) do PROP_NAMES[k[1]] = k[2] end
 local PRIORITY_SIGNS = { { 'priority', 'Priority road' }, { 'yield', 'Yield' } }
 local function propName(p)
   local pri = p.arrow == 'priority' or p.arrow == 'yield'
-  local key = p.design == 'bent' and 'bentPole' or p.kind == 'sign' and pri and 'prioritySign' or p.kind
+  local key = p.design == 'bent' and 'bentPole' or p.kind == 'sign' and (p.lanes and 'laneBoard' or pri and 'prioritySign') or p.kind
   return PROP_NAMES[key] or key
 end
 local SIGN_ARROWS = { { 'straight', 'Straight' }, { 'left', 'Left' }, { 'right', 'Right' },
-  { 'straightLeft', 'Straight+left' }, { 'straightRight', 'Straight+right' } }
+  { 'straightLeft', 'Straight+left' }, { 'straightRight', 'Straight+right' },
+  { 'leftRight', 'Left+right' }, { 'allWays', 'All three' } }
+local BOARD_ARROWS = { { 'newLeft', 'New lane left' }, { 'newRight', 'New lane right' } }
+for i, a in ipairs(SIGN_ARROWS) do table.insert(BOARD_ARROWS, i, a) end
+local TABLE_ROADS = { { 'turn', 'Turns' }, { 'straight', 'Goes straight' }, { 'sideAhead', 'T: turns, side road ahead' },
+  { 'sideRight', 'T: turns, side road opposite' }, { 'sideLeft', 'T: goes straight' } }
+local SIGN_STYLES = { { 'pole', 'Board on a post' }, { 'hang', 'Board over the road' }, { 'each', 'A sign over each lane' } }
 local MODES = { { 'normal', 'Normal' }, { 'fixed', 'Fixed' }, { 'flash', 'Flashing amber' }, { 'off', 'Off' } }
 local PRESETS = { { 'LT', 'Lithuania' }, { 'DE', 'Germany' }, { 'US', 'USA' }, { 'UK', 'UK' } }
 local SIDE_RULES = { { 'yield', 'Yield' }, { 'stop', 'Stop' } }
@@ -419,7 +425,8 @@ local function lightRelease() lightsMoved(lem.release(model)) end
 
 local function lightPress(pos, radius, ray)
   local tool = model.tool -- placing a truss goes on to Select
-  lem.press(model, pos, radius, ray)
+  local ids = lem.press(model, pos, radius, ray, castRayStatic and E.ground or nil)
+  if tool == 'suggestSigns' then lightsMoved(ids or {}); return end
   local sel = model.selection
   if (tool == 'placeHead' or tool == 'placeProp') and pos and sel then lightsEdited(sel.id) end
   if tool == 'link' or tool == 'unlink' then lightsEdited(nil) end
@@ -643,6 +650,32 @@ local function toolRow()
       sameLine()
     end
     text('start traffic director first')
+  end
+
+  if imgui.Button('Update road ends') then try('updateEnds', editorModel.updateEnds, model) end
+  sameLine()
+  text('Older map: touching roads go straight on, near ends come apart. Undo brings it back.')
+
+  if d and d.getTraffic and header('More traffic near you') then
+    local t = d.getTraffic()
+    local function set(f) try('director.setTraffic', d.setTraffic, f) end
+    local v = checkbox('Keep traffic near me', t.near)
+    if v ~= nil then set({ near = v }) end
+    text('Cars that get far away come back on roads near you, where you do not see it. Roundabouts and their ways in and out first.')
+    v = sliderInput('Within (m)##near', t.radius, 100, 600, '%.0f', 100, 600)
+    if v then set({ radius = v }) end
+    v = checkbox('Simple cars (lighter)', t.simple)
+    if v ~= nil then set({ simple = v }) end
+    v = intInput('Cars', t.target, 1, 100); if v and v ~= t.target then set({ target = v }) end
+    v = intInput('Stop under (fps)', t.minFps, 15, 120); if v and v ~= t.minFps then set({ minFps = v }) end
+    local st = d.fillStatus()
+    if st.active then
+      if imgui.Button('Stop filling') then d.fill(false) end
+    elseif imgui.Button('Fill') then d.fill(true) end
+    sameLine()
+    text(string.format('%d cars, %d near you%s%s', st.count, st.near, st.fps and string.format(', %.0f fps', st.fps) or '',
+      st.text and st.active and ' (' .. st.text .. ')' or ''))
+    if st.note then text(st.note) end
   end
 
   local op = imgui.FloatPtr(ui.opacity)
@@ -884,6 +917,14 @@ local function lightToolRow()
     text('Place:')
     sameLine()
     choiceButtons(PROP_KINDS, model.propKind or 'truss', 'propKind', function(k) model.propKind = k end)
+  end
+  local plan = lem.signPlan(model)
+  if plan and (model.tool == 'suggestSigns' or model.selection and plan.props[model.selection.id]) then
+    text('Show it as:')
+    sameLine()
+    choiceButtons(SIGN_STYLES, plan.style, 'signStyle', function(v)
+      lightsMoved(lem.signStyle(model, v, castRayStatic and E.ground or nil))
+    end)
   end
   local hint = lem.STATUS[model.tool]
   if hint then text(hint) end
@@ -1159,12 +1200,38 @@ local function propPanel(pid)
   local p = model.net.lights.props[pid]
   if p.kind == 'truss' then trussPanel(pid, p); return end
   text(string.format('%s %s', propName(p), pid:sub(2)))
-  if p.kind == 'sign' then
+  if p.lanes then
+    text('Arrow of each lane, from the left:')
+    for i, a in ipairs(p.lanes) do
+      text(i .. ':')
+      sameLine()
+      choiceButtons(BOARD_ARROWS, a, 'lane' .. i, function(v) lem.setLaneArrow(model, pid, i, v); lightsEdited(pid) end)
+    end
+    for _, b in ipairs({ { '+ Lane', 1 }, { '- Lane', -1 } }) do
+      if imgui.Button(b[1] .. '##board') then lem.setBoardLanes(model, pid, b[2]); lightsEdited(pid) end
+      sameLine()
+    end
+    local post = checkbox('Post##board', p.post ~= nil)
+    if post ~= nil then p.post = post and lights.BOARD_POST or nil; editorModel.touch(model); lightsEdited(pid) end
+  elseif p.kind == 'sign' then
     local pri = p.arrow == 'priority' or p.arrow == 'yield'
     text(pri and 'Sign (looks only; set the rules in the Priority tab):' or 'Arrow:')
     sameLine()
-    choiceButtons(pri and PRIORITY_SIGNS or SIGN_ARROWS, p.arrow, 'signArrow', function(a) lem.setProp(model, pid, { arrow = a }); lightsEdited(pid) end)
+    choiceButtons(pri and PRIORITY_SIGNS or SIGN_ARROWS, p.arrow, 'signArrow', function(a) lem.setLaneArrow(model, pid, 1, a); lightsEdited(pid) end)
+    if pri or #(p.tables or {}) > 0 then
+      for i, t in ipairs(p.tables or {}) do
+        text(string.format('Table %d, the main road (thick line; you come from below when not rotated):', i))
+        choiceButtons(TABLE_ROADS, t.road, 'road' .. i, function(v) lem.setTable(model, pid, i, v); lightsEdited(pid) end)
+        if imgui.Button('Rotate##table' .. i) then lem.rotateTable(model, pid, i); lightsEdited(pid) end
+        sameLine()
+        text(string.format('%d deg', t.turn * 90))
+        sameLine()
+        if imgui.Button('Delete table##table' .. i) then lem.removeTable(model, pid, i); lightsEdited(pid); break end
+      end
+      if imgui.Button('+ Main road table##tables') then lem.addTable(model, pid); lightsEdited(pid) end
+    end
   end
+  if p.from and imgui.Button('Match the lanes##sign') then lem.matchLanes(model, pid); lightsEdited(pid) end
   groundRow(pid)
   nudgeRow()
   headingSlider('prop', p.heading)

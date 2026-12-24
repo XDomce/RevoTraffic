@@ -5,17 +5,18 @@
 --   model.multi     true while the glue sees Ctrl held: clicks toggle heads in lightSel / keep a link pending
 --   model.pendingLink  sectionId waiting for its connector (link tool); model.pendingMore = more of them
 --   model.lockLights   true: clicks select only, nothing can be dragged
---   model.headOpts  lights.addHead opts for placed heads; model.propKind  'truss'|'bentPole'|'sign'|'prioritySign'|'pole'|'arm'|'gantry' for placeProp
+--   model.headOpts  lights.addHead opts for placed heads; model.propKind  'truss'|'bentPole'|'sign'|'laneBoard'|'prioritySign'|'pole'|'arm'|'gantry' for placeProp
 -- Selection kinds written here: head, prop, group, flow ({kind='flow', id, groupId}).
 local vec = require('revoTraffic/vec')
 local network = require('revoTraffic/network')
 local spline = require('revoTraffic/spline')
 local lights = require('revoTraffic/lights')
 local connectors = require('revoTraffic/connectors')
+local laneSigns = require('revoTraffic/laneSigns')
 local editorModel = require('revoTraffic/editorModel')
 local M = {}
 
-M.TOOLS = { 'placeHead', 'placeProp', 'selectLight', 'link', 'unlink' }
+M.TOOLS = { 'placeHead', 'placeProp', 'suggestSigns', 'selectLight', 'link', 'unlink' }
 M.HEAD_HEIGHT = 5.5   -- m above the clicked ground point (top of the housing)
 M.SIGN_HEIGHT = 3.5   -- m: top of a priority sign above the clicked ground point
 M.LANE_REACH = 30     -- m: farthest lane a placed head will face
@@ -25,6 +26,7 @@ local function distXY(a, b) local dx, dy = a.x - b.x, a.y - b.y return math.sqrt
 local STATUS = { -- tool guidance, shown until a click has something of its own to say
   placeHead = 'Click to place a signal head over the road; it faces the nearest lane\'s traffic.',
   placeProp = 'Click to place it. Truss: click where the first post stands.',
+  suggestSigns = 'Click a road before the junction, where the sign should stand. Ctrl+click: add the lanes of a road beside it.',
   selectLight = 'Click a light to select it (Ctrl+click: several). Drag to move, Shift+drag for height, Esc to put it back.',
   link = 'Click a light (Ctrl+click: several), then the connector they control.',
   unlink = 'Click a connector to take all its lights off. For one light only: click the light first, then the connector.',
@@ -153,7 +155,19 @@ function M.pickRay(model, ray)
       end
       n = -1
     elseif p.kind == 'sign' then
-      try(vec.new(p.pos.x, p.pos.y, p.pos.z - lights.SIGN_SIZE / 2), 0.35, { kind = 'prop', id = id })
+      if p.lanes then
+        local w = lights.boardWidth(p.lanes)
+        local n = math.max(1, math.floor(w / 0.7 + 0.5))
+        for i = 1, n do
+          local x = (i - (n + 1) / 2) * w / n
+          try(lights.toWorld(p, x, 0, -lights.BOARD_H / 2), 0.45, { kind = 'prop', id = id })
+        end
+      else
+        try(vec.new(p.pos.x, p.pos.y, p.pos.z - lights.SIGN_SIZE / 2), 0.35, { kind = 'prop', id = id })
+        for _, q in ipairs(lights.tableParts(p)) do
+          try(vec.new(q.pos.x, q.pos.y, q.pos.z - lights.TABLE_SIZE / 2), 0.3, { kind = 'prop', id = id })
+        end
+      end
       n = -1
     end
     for i = 0, n do
@@ -185,14 +199,16 @@ local function placeProp(model, pos)
   local net, kind = model.net, model.propKind or 'truss'
   local fields
   if kind == 'bentPole' then kind, fields = 'truss', { design = 'bent' }
-  elseif kind == 'prioritySign' then kind, fields = 'sign', { arrow = 'priority' } end
+  elseif kind == 'prioritySign' then kind, fields = 'sign', { arrow = 'priority' }
+  elseif kind == 'laneBoard' then kind, fields = 'sign', { lanes = { 'straight', 'straight' }, post = lights.BOARD_POST } end
   local lane, s, t = nearestLane(model, pos)
   local p, heading = vec.new(pos.x, pos.y, pos.z or 0), 0
   if kind == 'sign' then
-    p.z = p.z + (fields and M.SIGN_HEIGHT or M.HEAD_HEIGHT)
+    local board = fields and fields.lanes
+    p.z = p.z + (board and lights.BOARD_POST + lights.BOARD_H or fields and M.SIGN_HEIGHT or M.HEAD_HEIGHT)
     heading = lane and headingFacing(t) or 0
     local post, half = lights.postNear(net, pos, 1)
-    if fields and post then -- on the front of the pole
+    if fields and post and not board then -- on the front of the pole
       local fx, fy = lights.forward(heading)
       p.x, p.y = post.x + fx * (half + 0.01), post.y + fy * (half + 0.01)
     end
@@ -210,6 +226,224 @@ local function placeProp(model, pos)
   end
   selectSingle(model, 'prop', id)
   return id
+end
+
+-- ---------------------------------------------------------------- lane signs from the connectors
+-- model.plan = the signs just suggested: { lanes = { { lane, s, arrow, at = m to the driver's right } }, o, t (point and
+-- direction of travel), style = 'pole' | 'hang' | 'each', props = { [id] = the prop it made } }. Another style replaces them.
+local ROAD_REACH = 5      -- m: a click farther from every lane is no click on a road
+local SIDE_GAP = 0.5      -- m between the road and a board beside it
+local HANG_HEIGHT = 6     -- m: top of a pole put up for signs over the road
+local TRUSS_REACH = 15    -- m along the road: an existing truss this near is used
+
+-- the live plan, nil once an undo, a delete or another network took its signs away
+function M.signPlan(model)
+  local plan, l = model.plan, model.net.lights
+  if not plan then return nil end
+  for id, p in pairs(plan.props) do
+    if not l or l.props[id] ~= p then model.plan = nil; return nil end
+  end
+  return plan
+end
+
+-- u of every lateral place (m to the driver's right) on a beam that can carry signs there, or nil
+local function onBeam(p, plan, right, ats)
+  if p.kind ~= 'truss' then return nil end
+  local r = math.rad(p.heading or 0)
+  local ux, uy = math.cos(r), math.sin(r)
+  if math.abs(ux * right.x + uy * right.y) < 0.8 then return nil end
+  local us, half = {}, nil
+  for i, at in ipairs(ats) do
+    local x, y = plan.o.x + right.x * at - p.pos.x, plan.o.y + right.y * at - p.pos.y
+    local u = x * ux + y * uy
+    local q, h = lights.beamAt(p, u)
+    if not q or math.abs(q - u) > 0.3 or math.abs(-x * uy + y * ux) > TRUSS_REACH then return nil end
+    us[i], half = u, math.max(half or 0, h)
+  end
+  return us, half
+end
+
+local function buildSigns(model, plan, ground)
+  local net = model.net
+  local lanes, t = plan.lanes, plan.t
+  local right = vec.new(t.y, -t.x, 0)
+  local side = net.drivingSide == 'left' and -1 or 1 -- signs stand at the outer side of the road
+  local last = side == 1 and lanes[#lanes] or lanes[1]
+  local edge = last.at + side * network.lane(net, last.lane).width / 2
+  local mid = (lanes[1].at + lanes[#lanes].at) / 2
+  local heading = headingFacing(t)
+  local fx, fy = lights.forward(heading)
+  plan.props = {}
+  local function onGround(at)
+    local x, y = plan.o.x + right.x * at, plan.o.y + right.y * at
+    return vec.new(x, y, ground and ground.z(x, y, plan.o.z) or plan.o.z)
+  end
+  local function put(kind, pos, h, fields)
+    local id = lights.addProp(net, kind, pos, h)
+    lights.setProp(net, id, fields)
+    plan.props[id] = net.lights.props[id]
+    return id
+  end
+  local function watch(from, to)
+    if plan.manual then return nil end -- arrows chosen by hand are not checked against the lanes
+    local out = {}
+    for i = from, to do out[#out + 1] = { lane = lanes[i].lane, s = lanes[i].s } end
+    return out
+  end
+  local arrows = {}
+  for i, l in ipairs(lanes) do
+    arrows[i] = l.arrow or 'straight'
+    if plan.style == 'each' and lights.isNewLane(arrows[i]) then arrows[i] = 'straight' end -- only a board can show it
+  end
+  local w, select = lights.boardWidth(arrows), nil
+  if plan.style == 'pole' then
+    local pos = onGround(edge + side * (SIDE_GAP + w / 2))
+    pos.z = pos.z + lights.BOARD_POST + lights.BOARD_H
+    select = put('sign', pos, heading, { lanes = arrows, post = lights.BOARD_POST, from = watch(1, #lanes) })
+  else
+    local each, ats = plan.style == 'each', {}
+    if each then for i, l in ipairs(lanes) do ats[i] = l.at end else ats[1] = mid end
+    local beam, us, half
+    for id, p in pairs(net.lights and net.lights.props or {}) do
+      if not beam or id < beam.id then
+        local u, h = onBeam(p, plan, right, ats)
+        if u then beam, us, half = p, u, h end
+      end
+    end
+    if not beam then
+      local at = edge + side
+      local far = each and math.abs(at - (side == 1 and lanes[1] or lanes[#lanes]).at) + lights.SIGN_SIZE / 2 or math.abs(at - mid) + w / 2
+      local id = put('truss', onGround(at), math.deg(math.atan2(-side * right.y, -side * right.x)) % 360,
+        { design = 'bent', height = HANG_HEIGHT, arm = far })
+      beam = net.lights.props[id]
+      us, half = onBeam(beam, plan, right, ats)
+      if not us then error('the road is too wide for one pole; put up a truss first') end
+    end
+    for i, u in ipairs(us) do
+      local pos = lights.trussPoint(beam, u, lights.beamZ(beam) + (each and lights.SIGN_SIZE or lights.BOARD_H) / 2)
+      pos = vec.new(pos.x + fx * (half + 0.02), pos.y + fy * (half + 0.02), pos.z)
+      local id = put('sign', pos, heading, each and { arrow = arrows[i], from = watch(i, i) } or { lanes = arrows, from = watch(1, #lanes) })
+      select = select or id
+    end
+  end
+  selectSingle(model, 'prop', select)
+end
+
+-- show the suggested signs in another way: 'pole' (board at the roadside), 'hang' (board over the road), 'each' (a small
+-- sign over each lane). Returns the ids to rebuild: the ones taken away and the new ones
+function M.signStyle(model, style, ground)
+  local plan = M.signPlan(model)
+  if not plan then return {} end
+  local ids, was = {}, plan.style
+  local function clear()
+    for id in pairs(plan.props) do lights.removeProp(model.net, id); ids[#ids + 1] = id end
+  end
+  clear()
+  plan.style = style
+  local ok, err = pcall(buildSigns, model, plan, ground)
+  if not ok then -- back to what stood there
+    clear()
+    plan.style = was
+    buildSigns(model, plan, ground)
+    model.status = tostring(err):gsub('^.-:%d+: ', '')
+  end
+  for id in pairs(plan.props) do ids[#ids + 1] = id end
+  touch(model)
+  return ids
+end
+
+local function suggestSigns(model, pos, ground)
+  local net = model.net
+  local lane, s, t = nearestLane(model, pos)
+  local o = lane and spline.pointAt(lane.poly, s)
+  if not o or distXY(o, pos) > ROAD_REACH then model.status = 'No lane here: click on a road.'; return {} end
+  local old = M.signPlan(model)
+  local lanes = laneSigns.lanesAt(net, lane.id, s)
+  local has, same = {}, old ~= nil
+  for _, l in ipairs(lanes) do has[l.lane] = true end
+  if old and model.multi then -- the lanes of one more road; the sign stays where it is
+    for _, l in ipairs(old.lanes) do if not has[l.lane] then lanes[#lanes + 1] = l end end
+    o, t = old.o, old.t
+  elseif old then
+    for _, l in ipairs(old.lanes) do same = same and has[l.lane] end
+    same = same and #old.lanes == #lanes
+  end
+  local n = math.sqrt(t.x * t.x + t.y * t.y)
+  t = vec.new(t.x / n, t.y / n, 0)
+  local open = {}
+  for _, l in ipairs(lanes) do
+    local q = spline.pointAt(network.lane(net, l.lane).poly, l.s)
+    l.at = (q.x - o.x) * t.y - (q.y - o.y) * t.x
+    l.arrow = laneSigns.arrow(net, l.lane, l.s)
+  end
+  table.sort(lanes, function(a, b) return a.at < b.at end)
+  for i, l in ipairs(lanes) do if not l.arrow then open[#open + 1] = 'Lane ' .. i end end
+  model.plan = { lanes = lanes, o = o, t = t, style = old and old.style or 'pole', props = same and old.props or {} }
+  local ids = M.signStyle(model, model.plan.style, ground)
+  if #open > 0 then
+    model.status = table.concat(open, ', ') .. (#open == 1 and ' has' or ' have') .. ' no connector yet (counted from the left): choose the arrow yourself.'
+  end
+  return ids
+end
+
+-- arrow of one lane of a sign, chosen by hand; it is no longer compared with the connectors
+function M.setLaneArrow(model, id, i, arrow)
+  local p = model.net.lights.props[id]
+  if p.lanes then p.lanes[i] = arrow else p.arrow = arrow end
+  p.from = nil
+  local plan = M.signPlan(model)
+  if plan and plan.props[id] then
+    plan.manual = true
+    if p.lanes then plan.lanes[i].arrow = arrow end
+  end
+  touch(model)
+end
+
+-- one lane more (+1) or less (-1) at the right of a board
+function M.setBoardLanes(model, id, d)
+  local p = model.net.lights.props[id]
+  if d > 0 and #p.lanes < 8 then p.lanes[#p.lanes + 1] = 'straight'
+  elseif d < 0 and #p.lanes > 1 then p.lanes[#p.lanes] = nil end
+  p.from, model.plan = nil, nil
+  touch(model)
+end
+
+-- main road tables under a priority / yield sign (lights.tableParts)
+function M.addTable(model, id)
+  local p = model.net.lights.props[id]
+  p.tables = p.tables or {}
+  -- the usual ones: the main road turns off, or it passes in front of the one who yields
+  p.tables[#p.tables + 1] = p.arrow == 'yield' and { road = 'straight', turn = 1 } or { road = 'turn', turn = 0 }
+  touch(model)
+end
+function M.removeTable(model, id, i) table.remove(model.net.lights.props[id].tables, i); touch(model) end
+function M.setTable(model, id, i, road) model.net.lights.props[id].tables[i].road = road; touch(model) end
+function M.rotateTable(model, id, i)
+  local t = model.net.lights.props[id].tables[i]
+  t.turn = (t.turn + 1) % 4
+  touch(model)
+end
+
+-- what a sign should show now: { arrow per lane }, and whether it does; nil without lanes to compare with
+local function signNow(net, p)
+  if not p.from then return nil end
+  local out, ok = {}, true
+  for i, f in ipairs(p.from) do
+    local shown = p.lanes and p.lanes[i] or p.arrow
+    out[i] = laneSigns.arrow(net, f.lane, f.s) or shown
+    ok = ok and out[i] == shown
+  end
+  return out, ok
+end
+
+function M.matchLanes(model, id)
+  local p = model.net.lights.props[id]
+  local now = signNow(model.net, p)
+  if not now then return end
+  if p.lanes then p.lanes = now else p.arrow = now[1] end
+  local plan = M.signPlan(model)
+  if plan and plan.props[id] and p.lanes then for i, a in ipairs(now) do plan.lanes[i].arrow = a end end
+  touch(model)
 end
 
 -- put an existing head above the end of a lane, facing the cars that arrive on it
@@ -476,11 +710,17 @@ local function posOf(model, id, part)
   return o and o.pos
 end
 
+-- post of a board moved to p: straight up or down it gets longer or shorter, its foot stays on the ground
+local function postAfter(prop, p)
+  if not prop.post or math.abs(p.x - prop.pos.x) + math.abs(p.y - prop.pos.y) > 1e-6 then return prop.post end
+  return math.max(0.1, prop.post + p.z - prop.pos.z)
+end
+
 local function moveTo(model, id, p, part)
   local l = model.net.lights
   if part == 2 then if l.props[id] then lights.setTrussEnd(model.net, id, p) end
   elseif l.heads[id] then lights.setHead(model.net, id, { pos = p, heading = p.heading })
-  elseif l.props[id] then lights.setProp(model.net, id, { pos = p }) end
+  elseif l.props[id] then lights.setProp(model.net, id, { pos = p, post = postAfter(l.props[id], p) }) end
 end
 
 local function startDrag(model, kind, ids, ray, part)
@@ -536,12 +776,14 @@ local function pressSelect(model, pos, radius, ray)
 end
 
 -- pos = ground point under the mouse (nil over the sky), ray = { pos, dir } camera ray (optional)
-function M.press(model, pos, radius, ray)
+-- returns the ids of signs that came, went or moved with a click of Suggest lane signs
+function M.press(model, pos, radius, ray, ground)
   model.status = STATUS[model.tool]
   local tool = model.tool
   if tool == 'placeHead' and pos then placeHead(model, pos)
   elseif tool == 'placeProp' and pos then
     placeProp(model, pos)
+  elseif tool == 'suggestSigns' and pos then return suggestSigns(model, pos, ground)
   elseif tool == 'selectLight' then pressSelect(model, pos, radius, ray)
   elseif tool == 'link' then pressLink(model, pos, radius, ray)
   elseif tool == 'unlink' then pressUnlink(model, pos, radius, ray)
@@ -744,6 +986,7 @@ function M.nudge(model, right, closer, up, cam)
   for _, id in ipairs(ids) do
     local p = before[id]
     local fields = { pos = vec.new(p.x + dx, p.y + dy, p.z + up) }
+    if l.props[id] then fields.post = postAfter(l.props[id], fields.pos) end
     if l.heads[id] then lights.setHead(model.net, id, fields) else lights.setProp(model.net, id, fields) end
   end
   touch(model)
@@ -948,6 +1191,17 @@ function M.warnings(model)
   local c = model.cache.lightWarnings
   if c and c.rev == model.rev then return c.value end
   local v = lights.warnings(model.net, editorModel.conflictIndex(model))
+  local props = model.net.lights and model.net.lights.props or {}
+  local pids = {}
+  for id in pairs(props) do pids[#pids + 1] = id end
+  table.sort(pids)
+  for _, id in ipairs(pids) do
+    local now, ok = signNow(model.net, props[id])
+    if now and not ok then
+      v[#v + 1] = string.format('%s %s: its arrows no longer match the connectors. Select it and press Match the lanes.',
+        props[id].lanes and 'Lane board' or 'Blue lane sign', id:sub(2))
+    end
+  end
   model.cache.lightWarnings = { rev = model.rev, value = v }
   return v
 end
